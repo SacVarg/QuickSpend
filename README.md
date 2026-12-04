@@ -5,15 +5,20 @@ QuickSpend is an offline-first Android expense tracker for INR users. It is buil
 ## Features currently implemented
 - Manual expense entry with amount, merchant, category and account label
 - Local transaction persistence with Room
-- Monthly spend dashboard and persistent monthly budgets
+- Selectable salary-cycle dashboard and persistent monthly budgets
+- Salary recognition: salary credited on the last Monday-Friday of a month funds the following month's spending cycle
+- Additional bank credits shown separately from salary and expenses
+- Existing SMS inbox import for a selected salary cycle, plus optional automatic detection of new incoming SMS
+- Separate bank-account spending and credit-card purchase totals; recognised card bill repayments are not double-counted
 - Transaction history with SMS-origin labeling
 - Spending summaries by category and by account
 - Multiple user-created account labels, including savings and credit-card accounts
-- Optional incoming bank debit SMS detection using an on-device parser for common Indian transaction-alert patterns
+- Optional SMS history and incoming-alert parsing using on-device heuristics for common Indian bank transaction patterns
 - Automatic expense categorization for food, transport, shopping, bills and health, with an Other fallback
 - Best-effort source-account detection for credit cards versus savings/bank accounts; imported SMS dates are retained
 - Database-enforced unique SMS fingerprints to prevent duplicate imports, including concurrent receiver deliveries
-- JSON backup and restore for transactions, account labels and monthly budgets
+- Category/account spending bars for the selected salary cycle
+- JSON backup and restore for transactions, account labels, budgets, income type and salary-cycle metadata
 - No mandatory login; INR is the default currency
 
 ## Requirements
@@ -36,18 +41,18 @@ Release output:
 
 The CI release APK uses the standard Android debug signing certificate so it can be installed for sideload testing. This is **not a production signing key** and the APK is not ready for Google Play distribution. A permanent private release keystore must be configured for production publishing.
 
-GitHub Actions runs the unit tests and creates a named APK artifact on pushes to main. Pushing a v* tag builds and attaches the APK to a GitHub Release.
+GitHub Actions runs unit tests and creates a named APK artifact on pushes to main or version branches/tags.
 
 ## SMS privacy and accuracy
-SMS detection is optional and permission-gated. The app processes incoming transaction-alert text locally; it does not upload message contents. Parsing is heuristic and bank-specific templates are not exhaustive. Credit, refund, reversal, failed-payment and OTP messages are deliberately excluded. Merchant, amount and source-account inference can still be wrong; review imported transactions. SMS permissions are sensitive and distribution through Google Play may require eligibility and policy review.
+SMS access is optional and permission-gated. RECEIVE_SMS enables new-alert detection; READ_SMS enables importing inbox messages for the selected salary cycle. Message text is processed locally and is not uploaded. Salary, merchant, amount and account inference is heuristic; review imported transactions and correct mistakes. Last-working-day calculation excludes weekends but does not account for public holidays. SMS permissions are sensitive and Google Play distribution may be subject to eligibility and policy review.
 
 ## Backup
 Use Accounts → Export backup to save a JSON file using Android's document picker. Use Restore backup to replace the current transaction, account and budget data with the contents of a QuickSpend backup. Keep backup files somewhere safe; restore replaces current data.
 
 ## Known limitations
-- SMS classification is heuristic, not a guaranteed bank integration.
+- SMS classification and salary recognition are heuristic, not guaranteed bank integrations.
 - Automatic transaction matching/reconciliation and bank statement import are not implemented.
 - Account records are labels and do not yet maintain reconciled live balances.
 - Manual transaction date editing is not yet exposed in the UI.
-- Unit tests currently cover SMS parser behavior; full UI/instrumentation and device testing remain outstanding.
+- Unit tests cover SMS parser and salary-cycle date calculations; full UI/instrumentation and physical-device SMS testing remain outstanding.
 - Backup is user-triggered JSON export/import, not automatic cloud synchronization.
