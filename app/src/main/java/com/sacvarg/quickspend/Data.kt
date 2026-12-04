@@ -17,7 +17,7 @@ data class Expense(@PrimaryKey(autoGenerate=true) val id:Long=0,val amount:Doubl
  @Insert(onConflict=OnConflictStrategy.REPLACE) suspend fun insertAll(items:List<Expense>)
  @Query("DELETE FROM transactions") suspend fun clearTransactions()
  @Query("SELECT COUNT(*) FROM transactions WHERE fingerprint=:fingerprint") suspend fun fingerprintCount(fingerprint:String):Int
- @Delete suspend fun delete(e:Expense)
+ @Update suspend fun update(e:Expense)\n @Delete suspend fun delete(e:Expense)
  @Query("SELECT * FROM accounts ORDER BY name") fun accounts():Flow<List<Account>>
  @Query("SELECT * FROM accounts ORDER BY name") suspend fun accountSnapshot():List<Account>
  @Query("DELETE FROM accounts") suspend fun clearAccounts()
