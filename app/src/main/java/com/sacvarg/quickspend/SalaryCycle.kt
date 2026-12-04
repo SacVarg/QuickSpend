@@ -49,7 +49,17 @@ object SalaryCycle {
 
     fun cycleStart(year: Int, monthZeroBased: Int): Long {
         val previous = Calendar.getInstance().apply { set(year, monthZeroBased, 1); add(Calendar.MONTH, -1) }
-        return lastWorkingDay(previous.get(Calendar.YEAR), previous.get(Calendar.MONTH)) + 1
+        val payday = Calendar.getInstance().apply {
+            set(previous.get(Calendar.YEAR), previous.get(Calendar.MONTH), 1, 0, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+            set(Calendar.DAY_OF_MONTH, getActualMaximum(Calendar.DAY_OF_MONTH))
+            while (get(Calendar.DAY_OF_WEEK) == Calendar.SATURDAY || get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY) add(Calendar.DAY_OF_MONTH, -1)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        return payday.timeInMillis
     }
 
     fun cycleEnd(year: Int, monthZeroBased: Int): Long = lastWorkingDay(year, monthZeroBased)
