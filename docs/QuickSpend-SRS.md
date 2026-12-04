@@ -14,7 +14,7 @@
 2. Transactions persist locally across app restarts.
 3. The dashboard shows current-month spend and monthly budget progress.
 4. Users can browse transaction history.
-5. Insights aggregate spending by category and by account label.
+5. Insights aggregate spending by category and by account label for a user-selected salary cycle.\n6. The selected salary cycle is funded by salary credited on the last Monday-Friday day of the previous calendar month; salary credit is assigned to the following month.\n7. Users can import existing inbox SMS for the selected salary cycle with explicit READ_SMS permission, in addition to optional automatic detection of new SMS.\n8. Salary and other bank credits are recorded as income, not expenses. Credit-card purchases are tracked separately from bank-account spending; detected card bill repayments are excluded from purchase-spend totals.\n9. The dashboard shows salary received, other credits, bank spending, credit-card purchases and category/account breakdown bars.
 6. Users can create multiple account labels and assign transactions to them.
 7. With explicit runtime permission, the app parses incoming bank SMS alerts on-device and infers amount, merchant, category and account type where possible.
 8. Users can use the app without creating an account.
