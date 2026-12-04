@@ -75,6 +75,16 @@ class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:
  if(budgetDialog)AlertDialog(onDismissRequest={budgetDialog=false},title={Text("Monthly budget")},text={OutlinedTextField(budget,{budget=it},label={Text("INR budget")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))},confirmButton={TextButton(onClick={val value=budget.toDoubleOrNull();if(value!=null&&value>0)scope.launch{dao.saveBudget(Budget(monthKey,value));budgetDialog=false}}){Text("Save")}})
 }
 @Composable
+private fun MonthSelector(selected: Calendar, onChange: (Calendar) -> Unit) {
+    val label = SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(selected.time)
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        IconButton(onClick = { onChange((selected.clone() as Calendar).apply { add(Calendar.MONTH, -1) }) }) { Icon(Icons.Default.ChevronLeft, contentDescription = "Previous month") }
+        Text(label, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        IconButton(onClick = { onChange((selected.clone() as Calendar).apply { add(Calendar.MONTH, 1) }) }) { Icon(Icons.Default.ChevronRight, contentDescription = "Next month") }
+    }
+}
+
+@Composable
 private fun Rows(
     rows: List<Expense>,
     fmt: (Double) -> String,
