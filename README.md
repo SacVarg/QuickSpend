@@ -39,7 +39,7 @@ The CI release APK uses the standard Android debug signing certificate so it can
 GitHub Actions runs the unit tests and creates a named APK artifact on pushes to main. Pushing a v* tag builds and attaches the APK to a GitHub Release.
 
 ## SMS privacy and accuracy
-SMS detection is optional and permission-gated. The app processes incoming transaction-alert text locally; it does not upload message contents. Parsing is heuristic and bank-specific templates are not yet exhaustive. It may misread a merchant, amount or source account; review imported transactions. SMS permissions are sensitive and distribution through Google Play may require eligibility and policy review.
+SMS detection is optional and permission-gated. The app processes incoming transaction-alert text locally; it does not upload message contents. Parsing is heuristic and bank-specific templates are not exhaustive. Credit, refund, reversal, failed-payment and OTP messages are deliberately excluded. Merchant, amount and source-account inference can still be wrong; review imported transactions. SMS permissions are sensitive and distribution through Google Play may require eligibility and policy review.
 
 ## Backup
 Use Accounts → Export backup to save a JSON file using Android's document picker. Use Restore backup to replace the current transaction, account and budget data with the contents of a QuickSpend backup. Keep backup files somewhere safe; restore replaces current data.
