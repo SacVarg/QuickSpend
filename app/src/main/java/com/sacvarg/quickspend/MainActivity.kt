@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -33,7 +34,7 @@ class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun QuickSpend(){
  val ctx=androidx.compose.ui.platform.LocalContext.current; val dao=remember{SpendDb.get(ctx).dao()}; val rows by dao.all().collectAsStateWithLifecycle(emptyList()); val accounts by dao.accounts().collectAsStateWithLifecycle(emptyList()); val scope=rememberCoroutineScope()
- var page by remember{mutableStateOf("Home")}; var add by remember{mutableStateOf(false)}; var budgetDialog by remember{mutableStateOf(false)}; var amount by remember{mutableStateOf("")}; var merchant by remember{mutableStateOf("")}; var cat by remember{mutableStateOf("Food")}; var account by remember{mutableStateOf("Savings Account")}; var budget by remember{mutableStateOf("15000")}
+ var page by remember{mutableStateOf("Home")}; var add by remember{mutableStateOf(false)}; var budgetDialog by remember{mutableStateOf(false)}; var amount by remember{mutableStateOf("")}; var merchant by remember{mutableStateOf("")}; var cat by remember{mutableStateOf("Food")}; var account by remember{mutableStateOf("Savings Account")}; var budget by remember{mutableStateOf("15000")}; val monthKey=remember{SimpleDateFormat("yyyy-MM",Locale.US).format(Date())}; LaunchedEffect(monthKey){dao.budget(monthKey)?.let{budget=it.amount.toString()}}
  val sms=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){}
  val month=Calendar.getInstance().apply{set(Calendar.DAY_OF_MONTH,1);set(Calendar.HOUR_OF_DAY,0);set(Calendar.MINUTE,0);set(Calendar.SECOND,0);set(Calendar.MILLISECOND,0)}.timeInMillis
  val spent=rows.filter{it.date>=month}.sumOf{it.amount}; val fmt:(Double)->String={java.text.NumberFormat.getCurrencyInstance(Locale("en","IN")).format(it)}
@@ -50,6 +51,6 @@ class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:
  }
  }
  if(add)AlertDialog(onDismissRequest={add=false},title={Text("Add expense")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){OutlinedTextField(amount,{amount=it},label={Text("Amount (₹)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal));OutlinedTextField(merchant,{merchant=it},label={Text("Merchant / note")});Text("Category: $cat",Modifier.clickable{cat=listOf("Food","Transport","Shopping","Bills","Health","Other")[(listOf("Food","Transport","Shopping","Bills","Health","Other").indexOf(cat)+1)%6]});Text("Account: $account",Modifier.clickable{account=if(account=="Savings Account")"Credit Card" else "Savings Account"})}},confirmButton={TextButton(onClick={val n=amount.toDoubleOrNull();if(n!=null&&n>0&&merchant.isNotBlank()){scope.launch{dao.add(Expense(amount=n,merchant=merchant,category=cat,account=account))};amount="";merchant="";add=false}}){Text("Save")}},dismissButton={TextButton(onClick={add=false}){Text("Cancel")}})
- if(budgetDialog)AlertDialog(onDismissRequest={budgetDialog=false},title={Text("Monthly budget")},text={OutlinedTextField(budget,{budget=it},label={Text("INR budget")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))},confirmButton={TextButton(onClick={budgetDialog=false}){Text("Save")}})
+ if(budgetDialog)AlertDialog(onDismissRequest={budgetDialog=false},title={Text("Monthly budget")},text={OutlinedTextField(budget,{budget=it},label={Text("INR budget")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))},confirmButton={TextButton(onClick={val value=budget.toDoubleOrNull();if(value!=null&&value>0)scope.launch{dao.saveBudget(Budget(monthKey,value));budgetDialog=false}}){Text("Save")}})
 }
 @Composable private fun Rows(rows:List<Expense>,fmt:(Double)->String){if(rows.isEmpty())Box(Modifier.fillMaxWidth().padding(32.dp),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.CenterHorizontally){Icon(Icons.Default.Savings,null,tint=Color.Gray,modifier=Modifier.size(40.dp));Text("No expenses yet",fontWeight=FontWeight.Bold);Text("Add an expense to get started",color=Color.Gray,fontSize=12.sp)}}else LazyColumn{items(rows){e->ListItem(headlineContent={Text(e.merchant,fontWeight=FontWeight.SemiBold)},supportingContent={Text("${e.category} · ${e.account} · ${SimpleDateFormat("dd MMM",Locale.getDefault()).format(Date(e.date))}",fontSize=12.sp)},leadingContent={Surface(color=mint,shape=RoundedCornerShape(12.dp)){Icon(Icons.Default.Receipt,null,Modifier.padding(10.dp),tint=ink)}},trailingContent={Column(horizontalAlignment=Alignment.End){Text("−"+fmt(e.amount),fontWeight=FontWeight.Bold);if(e.source=="SMS")Text("SMS",fontSize=10.sp,color=Color(0xFF34845D))}});Divider()}}}
