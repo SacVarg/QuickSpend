@@ -23,6 +23,9 @@ data class Expense(@PrimaryKey(autoGenerate=true) val id:Long=0,val amount:Doubl
  @Query("DELETE FROM accounts") suspend fun clearAccounts()
  @Insert(onConflict=OnConflictStrategy.REPLACE) suspend fun saveAccount(a:Account)
  @Query("SELECT * FROM budgets WHERE month=:month LIMIT 1") suspend fun budget(month:String):Budget?
+ @Query("SELECT * FROM budgets") suspend fun budgetSnapshot():List<Budget>
+ @Query("DELETE FROM budgets") suspend fun clearBudgets()
+ @Insert(onConflict=OnConflictStrategy.REPLACE) suspend fun insertBudgets(items:List<Budget>)
  @Insert(onConflict=OnConflictStrategy.REPLACE) suspend fun saveBudget(b:Budget)
 }
 
