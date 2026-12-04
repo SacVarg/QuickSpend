@@ -4,7 +4,10 @@ import java.util.Calendar
 import java.util.Locale
 
 object SalaryCycle {
-    fun monthKey(year: Int, monthZeroBased: Int): String = String.format(Locale.US, "%04d-%02d", year, monthZeroBased + 1)
+    fun monthKey(year: Int, monthZeroBased: Int): String {
+        val c = Calendar.getInstance().apply { set(year, monthZeroBased, 1) }
+        return String.format(Locale.US, "%04d-%02d", c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1)
+    }
 
     /** Last Monday-Friday date in a calendar month; public holidays are intentionally not assumed. */
     fun lastWorkingDay(year: Int, monthZeroBased: Int): Long {
@@ -25,8 +28,8 @@ object SalaryCycle {
 
     /** Salary received in one month is assigned to the following month's spending cycle. */
     fun salaryCycleFor(timestamp: Long): String {
-        val c = Calendar.getInstance().apply { timeInMillis = timestamp }
-        return monthKey(c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1)
+        val c = Calendar.getInstance().apply { timeInMillis = timestamp; add(Calendar.MONTH, 1) }
+        return monthKey(c.get(Calendar.YEAR), c.get(Calendar.MONTH))
     }
 
     /** Purchases after a month's payday roll into the next salary-funded cycle. */
