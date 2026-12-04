@@ -36,11 +36,11 @@ jobs:
           name: QuickSpend-${{ github.ref_name }}
           path: QuickSpend-*.apk
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/v1.0.0'
+        if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/v')
         uses: softprops/action-gh-release@v2
         with:
-          name: QuickSpend ${{ github.ref_name }} – Final Android Release
-          tag_name: v1.0.0
+          name: QuickSpend ${{ github.ref_name }}
+          tag_name: ${{ github.ref_name }}
           target_commitish: main
           generate_release_notes: true
           files: QuickSpend-*.apk
