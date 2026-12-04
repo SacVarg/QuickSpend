@@ -159,8 +159,8 @@ private fun Rows(
                     trailingContent = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(horizontalAlignment = Alignment.End) {
-                                Text("−" + fmt(expense.amount), fontWeight = FontWeight.Bold)
-                                if (expense.source == "SMS") Text("SMS", fontSize = 10.sp, color = Color(0xFF34845D))
+                                Text((if(expense.kind=="SALARY" || expense.kind=="INCOME") "+" else if(expense.kind=="CARD_PAYMENT") "↔ " else "−") + fmt(expense.amount), fontWeight = FontWeight.Bold)
+                                if (expense.source == "SMS") Text("SMS", fontSize = 10.sp, color = Color(0xFF34845D)); if(expense.kind=="SALARY") Text("Salary",fontSize=10.sp,color=Color(0xFF34845D)); if(expense.kind=="CARD_PAYMENT") Text("Card payment",fontSize=10.sp,color=Color.Gray)
                             }
                             IconButton(onClick = { editing = expense }) { Icon(Icons.Default.Edit, contentDescription = "Edit expense") }
                             IconButton(onClick = { deleting = expense }) { Icon(Icons.Default.Delete, contentDescription = "Delete expense") }
