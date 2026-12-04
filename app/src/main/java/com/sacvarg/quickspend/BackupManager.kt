@@ -7,7 +7,7 @@ object BackupManager {
  suspend fun export(dao:SpendDao):String {
   val root=JSONObject().put("format","quickspend-backup").put("version",1)
   val tx=JSONArray()
-  dao.snapshot().forEach{e->tx.put(JSONObject().put("amount",e.amount).put("merchant",e.merchant).put("category",e.category).put("account",e.account).put("date",e.date).put("note",e.note).put("source",e.source))}
+  dao.snapshot().forEach{e->tx.put(JSONObject().put("amount",e.amount).put("merchant",e.merchant).put("category",e.category).put("account",e.account).put("date",e.date).put("note",e.note).put("source",e.source).put("fingerprint",e.fingerprint).put("kind",e.kind).put("cycleMonth",e.cycleMonth))}
   val ac=JSONArray()
   dao.accountSnapshot().forEach{a->ac.put(JSONObject().put("name",a.name).put("type",a.type).put("balance",a.balance))}
   val budgets=JSONArray()
@@ -23,7 +23,7 @@ object BackupManager {
    for(i in 0 until tx.length()){
     val o=tx.getJSONObject(i); val amount=o.getDouble("amount")
     require(amount>0){"Backup contains an invalid transaction"}
-    add(Expense(amount=amount,merchant=o.optString("merchant","Expense"),category=o.optString("category","Other"),account=o.optString("account","Bank Account"),date=o.optLong("date",System.currentTimeMillis()),note=o.optString("note",""),source="RESTORE"))
+    add(Expense(amount=amount,merchant=o.optString("merchant","Expense"),category=o.optString("category","Other"),account=o.optString("account","Bank Account"),date=o.optLong("date",System.currentTimeMillis()),note=o.optString("note",""),source=o.optString("source","RESTORE"),fingerprint=o.optString("fingerprint").takeIf{it.isNotBlank()},kind=o.optString("kind","EXPENSE"),cycleMonth=o.optString("cycleMonth").takeIf{it.isNotBlank()}))
    }
   }
   val ac=root.optJSONArray("accounts")?:JSONArray()
