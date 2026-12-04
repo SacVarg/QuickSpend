@@ -48,6 +48,6 @@ Use Accounts → Export backup to save a JSON file using Android's document pick
 - SMS classification is heuristic, not a guaranteed bank integration.
 - Automatic transaction matching/reconciliation and bank statement import are not implemented.
 - Account records are labels and do not yet maintain reconciled live balances.
-- Transaction editing/deletion and date editing are not yet exposed in the UI.
+- Manual transaction date editing is not yet exposed in the UI.
 - Unit tests currently cover SMS parser behavior; full UI/instrumentation and device testing remain outstanding.
 - Backup is user-triggered JSON export/import, not automatic cloud synchronization.
