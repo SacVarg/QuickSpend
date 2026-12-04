@@ -32,6 +32,8 @@ gradle assembleRelease
 Release output:
 `app/build/outputs/apk/release/app-release.apk`
 
+The CI release APK uses the standard Android debug signing certificate so it can be installed for sideload testing. This is **not a production signing key** and the APK is not ready for Google Play distribution. A permanent private release keystore must be configured for production publishing.
+
 GitHub Actions runs the unit tests and creates a named APK artifact on pushes to main. Pushing a v* tag builds and attaches the APK to a GitHub Release.
 
 ## SMS privacy and accuracy
