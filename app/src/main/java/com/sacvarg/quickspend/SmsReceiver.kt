@@ -55,7 +55,7 @@ object BankSmsParser {
                 ?.let { value -> val stop = Regex("(?i)\\b(?:on|ref|upi|from|avl|available|balance)\\b").find(value)?.range?.first; if (stop == null) value else value.substring(0, stop) }
                 ?.trim(' ', '.', ',', '-', ':')
                 ?.take(35)
-            if (!candidate.isNullOrBlank() && candidate.lowercase(Locale.ROOT) !in excluded) return candidate
+            if (!candidate.isNullOrBlank() && candidate.lowercase(Locale.ROOT) !in excluded && !candidate.lowercase(Locale.ROOT).startsWith("your account")) return candidate
         }
         return "Unknown merchant"
     }
