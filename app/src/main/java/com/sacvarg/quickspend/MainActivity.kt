@@ -34,13 +34,23 @@ class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun QuickSpend(){
  val ctx=androidx.compose.ui.platform.LocalContext.current; val dao=remember{SpendDb.get(ctx).dao()}; val rows by dao.all().collectAsStateWithLifecycle(emptyList()); val accounts by dao.accounts().collectAsStateWithLifecycle(emptyList()); val accountOptions=(accounts.map{it.name}+listOf("Savings Account","Credit Card")).distinct(); val scope=rememberCoroutineScope()
- var page by remember{mutableStateOf("Home")}; var add by remember{mutableStateOf(false)}; var budgetDialog by remember{mutableStateOf(false)}; var amount by remember{mutableStateOf("")}; var merchant by remember{mutableStateOf("")}; var formError by remember{mutableStateOf("")}; var cat by remember{mutableStateOf("Food")}; var account by remember{mutableStateOf("Savings Account")}; var budget by remember{mutableStateOf("15000")}; val monthKey=remember{SimpleDateFormat("yyyy-MM",Locale.US).format(Date())}; LaunchedEffect(monthKey){dao.budget(monthKey)?.let{budget=it.amount.toString()}}
+ var page by remember{mutableStateOf("Home")}; var add by remember{mutableStateOf(false)}; var budgetDialog by remember{mutableStateOf(false)}; var amount by remember{mutableStateOf("")}; var merchant by remember{mutableStateOf("")}; var formError by remember{mutableStateOf("")}; var cat by remember{mutableStateOf("Food")}; var account by remember{mutableStateOf("Savings Account")}; var budget by remember{mutableStateOf("15000")}
+ var selectedMonth by remember { mutableStateOf(Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1) }) }
+ val monthKey=SimpleDateFormat("yyyy-MM",Locale.US).format(selectedMonth.time)
+ val monthLabel=SimpleDateFormat("MMMM yyyy",Locale.getDefault()).format(selectedMonth.time)
+ LaunchedEffect(monthKey){dao.budget(monthKey)?.let{budget=it.amount.toString()}}
  var backupStatus by remember{mutableStateOf("")}
  val exportBackup=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->if(uri!=null)scope.launch{try{ctx.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use{it.write(BackupManager.export(dao))};backupStatus="Backup exported"}catch(e:Exception){backupStatus="Backup export failed"}}}
  val importBackup=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)scope.launch{try{val json=ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use{it.readText()}?:error("Cannot read selected file");BackupManager.restore(dao,json);backupStatus="Backup restored"}catch(e:Exception){backupStatus="Restore failed: invalid backup"}}}
  val sms=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){}
- val month=Calendar.getInstance().apply{set(Calendar.DAY_OF_MONTH,1);set(Calendar.HOUR_OF_DAY,0);set(Calendar.MINUTE,0);set(Calendar.SECOND,0);set(Calendar.MILLISECOND,0)}.timeInMillis
- val spent=rows.filter{it.date>=month}.sumOf{it.amount}; val fmt:(Double)->String={java.text.NumberFormat.getCurrencyInstance(Locale("en","IN")).format(it)}
+ val cycleRows=rows.filter{(it.cycleMonth ?: if(it.kind=="SALARY") SalaryCycle.salaryCycleFor(it.date) else SalaryCycle.expenseCycleFor(it.date))==monthKey}
+ val expenses=cycleRows.filter{it.kind=="EXPENSE"}
+ val spent=expenses.sumOf{it.amount}
+ val salaryIncome=cycleRows.filter{it.kind=="SALARY"}.sumOf{it.amount}
+ val otherIncome=cycleRows.filter{it.kind=="INCOME"}.sumOf{it.amount}
+ val bankSpent=expenses.filter{!it.account.contains("credit",true)}.sumOf{it.amount}
+ val cardSpent=expenses.filter{it.account.contains("credit",true)}.sumOf{it.amount}
+ val fmt:(Double)->String={java.text.NumberFormat.getCurrencyInstance(Locale("en","IN")).format(it)}
  MaterialTheme(colorScheme=lightColorScheme(primary=ink,secondary=Color(0xFF34845D),background=bg,surface=Color.White)){
  Scaffold(containerColor=bg,topBar={TopAppBar(title={Text("QuickSpend",fontWeight=FontWeight.ExtraBold)},actions={Text("₹ INR",Modifier.padding(end=16.dp),fontWeight=FontWeight.Bold)})},bottomBar={NavigationBar{listOf("Home","Activity","Insights","Accounts").forEach{p->NavigationBarItem(selected=page==p,onClick={page=p},icon={Icon(when(p){"Home"->Icons.Default.Home;"Activity"->Icons.Default.ReceiptLong;"Insights"->Icons.Default.BarChart;else->Icons.Default.AccountBalanceWallet},null)},label={Text(p)})}}},floatingActionButton={if(page!="Accounts")FloatingActionButton(onClick={add=true},containerColor=mint){Icon(Icons.Default.Add,null)}}){padding->
  Column(Modifier.padding(padding).fillMaxSize().padding(horizontal=16.dp)){
