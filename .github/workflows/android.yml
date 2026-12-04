@@ -8,6 +8,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: quickspend-android-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -24,16 +27,18 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Build release APK
-        run: gradle assembleRelease
+        run: gradle testDebugUnitTest assembleRelease
+      - name: Name release APK
+        run: cp app/build/outputs/apk/release/app-release.apk QuickSpend-${GITHUB_REF_NAME}.apk
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: QuickSpend-${{ github.ref_name }}
-          path: app/build/outputs/apk/release/*.apk
+          path: QuickSpend-*.apk
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           name: QuickSpend ${{ github.ref_name }} – Final Android Release
           generate_release_notes: true
-          files: app/build/outputs/apk/release/*.apk
+          files: QuickSpend-*.apk
