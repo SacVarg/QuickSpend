@@ -5,7 +5,7 @@ import androidx.room.*
 import androidx.room.migration.Migration
 import kotlinx.coroutines.flow.Flow
 
-@Entity(tableName="transactions")
+@Entity(tableName="transactions",indices=[Index(value=["fingerprint"],unique=true)])
 data class Expense(@PrimaryKey(autoGenerate=true) val id:Long=0,val amount:Double,val merchant:String,val category:String,val account:String,val date:Long=System.currentTimeMillis(),val note:String="",val source:String="MANUAL",val fingerprint:String?=null)
 @Entity(tableName="accounts") data class Account(@PrimaryKey val name:String,val type:String,val balance:Double=0.0)
 @Entity(tableName="budgets") data class Budget(@PrimaryKey val month:String,val amount:Double)
@@ -13,7 +13,7 @@ data class Expense(@PrimaryKey(autoGenerate=true) val id:Long=0,val amount:Doubl
 @Dao interface SpendDao {
  @Query("SELECT * FROM transactions ORDER BY date DESC") fun all():Flow<List<Expense>>
  @Query("SELECT * FROM transactions ORDER BY date DESC") suspend fun snapshot():List<Expense>
- @Insert suspend fun add(e:Expense)
+ @Insert(onConflict=OnConflictStrategy.IGNORE) suspend fun add(e:Expense):Long
  @Insert(onConflict=OnConflictStrategy.REPLACE) suspend fun insertAll(items:List<Expense>)
  @Query("DELETE FROM transactions") suspend fun clearTransactions()
  @Query("SELECT COUNT(*) FROM transactions WHERE fingerprint=:fingerprint") suspend fun fingerprintCount(fingerprint:String):Int
@@ -29,12 +29,12 @@ data class Expense(@PrimaryKey(autoGenerate=true) val id:Long=0,val amount:Doubl
  @Insert(onConflict=OnConflictStrategy.REPLACE) suspend fun saveBudget(b:Budget)
 }
 
-@Database(entities=[Expense::class,Account::class,Budget::class],version=2,exportSchema=true)
+@Database(entities=[Expense::class,Account::class,Budget::class],version=3,exportSchema=true)
 abstract class SpendDb:RoomDatabase(){
  abstract fun dao():SpendDao
  companion object {
   @Volatile private var INSTANCE:SpendDb?=null
-  private val MIGRATION_1_2=object:Migration(1,2){override fun migrate(db:androidx.sqlite.db.SupportSQLiteDatabase){db.execSQL("ALTER TABLE transactions ADD COLUMN fingerprint TEXT")}}
-  fun get(c:Context)=INSTANCE?: synchronized(this){INSTANCE?:Room.databaseBuilder(c.applicationContext,SpendDb::class.java,"quickspend.db").addMigrations(MIGRATION_1_2).build().also{INSTANCE=it}}
+  private val MIGRATION_1_2=object:Migration(1,2){override fun migrate(db:androidx.sqlite.db.SupportSQLiteDatabase){db.execSQL("ALTER TABLE transactions ADD COLUMN fingerprint TEXT")}}\n  private val MIGRATION_2_3=object:Migration(2,3){override fun migrate(db:androidx.sqlite.db.SupportSQLiteDatabase){db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_transactions_fingerprint ON transactions(fingerprint)")}}
+  fun get(c:Context)=INSTANCE?: synchronized(this){INSTANCE?:Room.databaseBuilder(c.applicationContext,SpendDb::class.java,"quickspend.db").addMigrations(MIGRATION_1_2,MIGRATION_2_3).build().also{INSTANCE=it}}
  }
 }
