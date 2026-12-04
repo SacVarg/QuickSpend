@@ -29,8 +29,8 @@ object BankSmsParser {
         "(?i)\\b(credited|credit received|refund(ed)?|reversed|reversal|cashback|chargeback|failed|declined|unsuccessful|otp|one.?time password)\\b"
     )
     private val amountPatterns = listOf(
-        Regex("(?i)(?:INR|Rs\\.?|₹)\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)"),
-        Regex("(?i)(?:debited|spent|purchase|withdrawn|paid|payment)\\s*(?:for|of)?\\s*(?:INR|Rs\\.?|₹)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)")
+        Regex("(?i)(?:debited|spent|purchase|withdrawn|paid|payment)(?:\\s+(?:by|for|of))?\\s*(?:INR|Rs\\.?|₹)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)"),
+        Regex("(?i)(?:INR|Rs\\.?|₹)\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)")
     )
 
     fun parse(body: String): ParsedBankDebit? {
