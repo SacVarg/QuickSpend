@@ -1,7 +1,7 @@
 name: Android CI and Release
 on:
   push:
-    branches: [ main ]
+    branches: [ main, "v*" ]
     tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
@@ -36,9 +36,11 @@ jobs:
           name: QuickSpend-${{ github.ref_name }}
           path: QuickSpend-*.apk
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/v1.0.0'
         uses: softprops/action-gh-release@v2
         with:
           name: QuickSpend ${{ github.ref_name }} – Final Android Release
+          tag_name: v1.0.0
+          target_commitish: main
           generate_release_notes: true
           files: QuickSpend-*.apk
