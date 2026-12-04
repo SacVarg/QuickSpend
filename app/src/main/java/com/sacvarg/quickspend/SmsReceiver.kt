@@ -52,7 +52,7 @@ object BankSmsParser {
         val excluded = setOf("your", "account", "a/c", "card", "the", "bank")
         for (pattern in patterns) {
             val candidate = pattern.find(body)?.groupValues?.get(1)
-                ?.substringBefore(Regex("(?i)\\b(?:on|ref|upi|from|avl|available|balance)\\b"))
+                ?.let { value -> val stop = Regex("(?i)\\b(?:on|ref|upi|from|avl|available|balance)\\b").find(value)?.range?.first; if (stop == null) value else value.substring(0, stop) }
                 ?.trim(' ', '.', ',', '-', ':')
                 ?.take(35)
             if (!candidate.isNullOrBlank() && candidate.lowercase(Locale.ROOT) !in excluded) return candidate
