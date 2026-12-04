@@ -14,7 +14,7 @@ QuickSpend is an offline-first Android expense tracker for INR users. It is buil
 - Spending summaries by category and by account
 - Multiple user-created account labels, including savings and credit-card accounts
 - Optional SMS history and incoming-alert parsing using on-device heuristics for common Indian bank transaction patterns
-- Automatic expense categorization for food, transport, shopping, bills and health, with an Other fallback
+- SMS classification checks debit signals before credit signals, extracts payee names from common UPI narration, and categorizes food, groceries, transport, fuel, shopping, bills, health, entertainment, travel, education, home, personal care and fees, with an Other fallback
 - Best-effort source-account detection for credit cards versus savings/bank accounts; imported SMS dates are retained
 - Database-enforced unique SMS fingerprints to prevent duplicate imports, including concurrent receiver deliveries
 - Category/account spending bars for the selected salary cycle
