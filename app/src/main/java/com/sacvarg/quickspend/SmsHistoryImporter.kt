@@ -32,7 +32,7 @@ object SmsHistoryImporter {
                 val debit = if (income == null) BankSmsParser.parse(body) else null
                 if (income == null && debit == null) continue
                 val fingerprint = MessageDigest.getInstance("SHA-256")
-                    .digest(body.trim().lowercase(Locale.ROOT).toByteArray())
+                    .digest("$timestamp|${body.trim().lowercase(Locale.ROOT)}".toByteArray())
                     .joinToString("") { byte -> "%02x".format(byte) }
                 if (dao.fingerprintCount(fingerprint) > 0) continue
                 val cardPayment = BankSmsParser.isCreditCardBillPayment(body)
