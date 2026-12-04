@@ -13,6 +13,11 @@ class BankSmsParserTest {
         assertEquals("Savings Account", result?.account)
     }
 
+    @Test fun choosesDebitAmountInsteadOfAvailableBalance() {
+        val result = BankSmsParser.parse("Avl Bal Rs 9,000. Your account was debited by INR 1,250 at SWIGGY")
+        assertEquals(1250.0, result?.amount ?: 0.0, 0.001)
+    }
+
     @Test fun parsesCreditCardPurchase() {
         val result = BankSmsParser.parse("Credit Card purchase of Rs. 499 at AMAZON")
         assertEquals(499.0, result?.amount ?: 0.0, 0.001)
