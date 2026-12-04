@@ -111,7 +111,7 @@ class SmsReceiver : BroadcastReceiver() {
         if (income == null && parsed == null) return
         val timestamp = messages.minOfOrNull { it.timestampMillis } ?: System.currentTimeMillis()
         val fingerprint = MessageDigest.getInstance("SHA-256")
-            .digest(body.trim().lowercase(Locale.ROOT).toByteArray())
+            .digest("$timestamp|${body.trim().lowercase(Locale.ROOT)}".toByteArray())
             .joinToString("") { "%02x".format(it) }
         val dao = SpendDb.get(context).dao()
         val pending = goAsync()
