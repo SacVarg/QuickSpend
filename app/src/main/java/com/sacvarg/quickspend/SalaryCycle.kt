@@ -44,7 +44,7 @@ object SalaryCycle {
             set(Calendar.DAY_OF_MONTH, getActualMaximum(Calendar.DAY_OF_MONTH))
             while (get(Calendar.DAY_OF_WEEK) == Calendar.SATURDAY || get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY) add(Calendar.DAY_OF_MONTH, -1)
         }.get(Calendar.DAY_OF_MONTH)
-        return if (day > payday) monthKey(year, month + 1) else monthKey(year, month)
+        return if (day >= payday) monthKey(year, month + 1) else monthKey(year, month)
     }
 
     fun cycleStart(year: Int, monthZeroBased: Int): Long {
