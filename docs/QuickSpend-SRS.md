@@ -1,35 +1,62 @@
 # QuickSpend — Software Requirements Specification
 
 ## Product decisions
-- Android personal expense tracker; modern interface.
+- Android personal expense tracker with a modern interface.
 - Default currency INR; no mandatory login.
-- Local persistence plus backup capability as a product requirement.
+- Local persistence plus user-controlled backup/restore.
 - Monthly budget support.
-- SMS handling: automatic transaction detection and manual review/addition.
+- SMS handling: automatic transaction detection, with imported entries visible in transaction history.
 - Multiple accounts, including savings accounts and credit cards.
-- Both transaction-level and category/account spending insights.
+- Spending insights by category and account.
 
 ## Functional requirements
-1. Users can create expenses with amount, merchant/description, category, date/time, and account label.
+1. Users can create expenses with amount, merchant/description, category and account label. Creation time is recorded automatically.
 2. Transactions persist locally across app restarts.
-3. The dashboard shows current-month spend and budget progress.
+3. The dashboard shows current-month spend and monthly budget progress.
 4. Users can browse transaction history.
-5. Insights aggregate spending by category.
-6. Users can create multiple account labels and distinguish savings and credit-card sources.
-7. With explicit runtime permission, the app can parse incoming bank SMS alerts on-device and infer amount, merchant, category, and account type where possible.
+5. Insights aggregate spending by category and by account label.
+6. Users can create multiple account labels and assign transactions to them.
+7. With explicit runtime permission, the app parses incoming bank SMS alerts on-device and infers amount, merchant, category and account type where possible.
 8. Users can use the app without creating an account.
 9. Currency formatting defaults to INR.
-10. Backup/restore is required in the product scope.
+10. Users can export and restore a JSON backup containing transactions, account labels and budgets.
 
 ## Non-functional requirements
 - Android 8.0+ baseline.
-- Offline-first data storage.
-- SMS access is optional, permission-gated, and processed on-device.
-- Clear empty states and invalid amount handling.
-- Responsive Compose UI and local Room persistence.
+- Offline-first local persistence.
+- SMS access is optional, permission-gated and processed on-device.
+- Invalid/non-positive manual amounts are not saved.
+- Duplicate SMS bodies are fingerprinted to avoid repeat ingestion.
+- Compose UI, Room persistence and coroutine-based database work.
 
 ## Architecture
-Kotlin, Jetpack Compose, Room, coroutine-based persistence, and a BroadcastReceiver for SMS transaction alerts.
+- Kotlin and Jetpack Compose for UI.
+- Room for local transactions, accounts and budgets.
+- Kotlin Coroutines and Flow for asynchronous persistence/reactive screens.
+- BroadcastReceiver and Android Telephony APIs for optional incoming SMS alerts.
+- Android Storage Access Framework for user-selected JSON backup and restore.
 
-## Implementation status
-The current repository implements requirements 1–9 in an initial form. Requirement 10 (backup/restore) is not yet implemented. SMS parsing is heuristic, not bank-certified; user review is required. Monthly budget editing currently uses in-memory UI state and does not yet persist the budget entity. Account labels are stored, but transaction selection currently uses the built-in savings/credit-card toggle. These gaps must be closed before calling the application production-ready.
+## Requirement status
+| Requirement | Status |
+|---|---|
+| Manual expense creation | Implemented |
+| Local transaction persistence | Implemented |
+| Monthly spend dashboard | Implemented |
+| Persistent monthly budget | Implemented |
+| Transaction history | Implemented |
+| Category spending insights | Implemented |
+| Account-wise spending insights | Implemented |
+| Multiple account labels | Implemented; balances are not reconciled |
+| Optional SMS ingestion | Implemented with heuristic parsing |
+| Duplicate SMS body prevention | Implemented |
+| INR formatting | Implemented |
+| No mandatory login | Implemented |
+| JSON export/restore | Implemented for transactions, account labels and budgets |
+
+## Known gaps and validation requirements
+- SMS parsing is heuristic; supported formats and classification accuracy require testing with consented sample messages from each bank. It must not be treated as a guaranteed bank integration.
+- Account labels do not yet maintain live reconciled balances or model transfers and card repayments.
+- Transaction editing, deletion and manual date selection are not yet exposed in the UI.
+- Cloud synchronization is not implemented; backup/restore is manual file-based JSON.
+- Automated tests currently cover parser cases only. Database, backup/restore, Compose UI and instrumentation tests remain to be added.
+- Build success is not equivalent to device validation; verify SMS behavior and restore flow on physical devices before production distribution.
