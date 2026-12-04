@@ -30,6 +30,7 @@ class BankSmsParserTest {
         val result = BankSmsParser.parse("INR 240.00 has been debited from your account for UPI to ZOMATO")
         assertEquals(240.0, result?.amount ?: 0.0, 0.001)
         assertEquals("Food", result?.category)
+        assertEquals("ZOMATO", result?.merchant)
     }
 
     @Test fun identifiesTransportAndCardAccount() {
