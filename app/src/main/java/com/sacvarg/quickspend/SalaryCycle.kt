@@ -14,6 +14,7 @@ object SalaryCycle {
         val c = Calendar.getInstance().apply {
             set(Calendar.YEAR, year)
             set(Calendar.MONTH, monthZeroBased)
+            set(Calendar.DAY_OF_MONTH, 1)
             set(Calendar.DAY_OF_MONTH, getActualMaximum(Calendar.DAY_OF_MONTH))
             set(Calendar.HOUR_OF_DAY, 23)
             set(Calendar.MINUTE, 59)
