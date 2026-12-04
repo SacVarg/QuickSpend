@@ -12,7 +12,7 @@ QuickSpend is an offline-first Android expense tracker for INR users. It is buil
 - Optional incoming bank debit SMS detection using an on-device parser for common Indian transaction-alert patterns
 - Automatic expense categorization for food, transport, shopping, bills and health, with an Other fallback
 - Best-effort source-account detection for credit cards versus savings/bank accounts; imported SMS dates are retained
-- SHA-256 fingerprinting to avoid importing the same SMS body twice
+- Database-enforced unique SMS fingerprints to prevent duplicate imports, including concurrent receiver deliveries
 - JSON backup and restore for transactions, account labels and monthly budgets
 - No mandatory login; INR is the default currency
 
