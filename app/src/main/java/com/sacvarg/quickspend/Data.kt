@@ -6,7 +6,7 @@ import androidx.room.migration.Migration
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName="transactions",indices=[Index(value=["fingerprint"],unique=true)])
-data class Expense(@PrimaryKey(autoGenerate=true) val id:Long=0,val amount:Double,val merchant:String,val category:String,val account:String,val date:Long=System.currentTimeMillis(),val note:String="",val source:String="MANUAL",val fingerprint:String?=null)
+data class Expense(@PrimaryKey(autoGenerate=true) val id:Long=0,val amount:Double,val merchant:String,val category:String,val account:String,val date:Long=System.currentTimeMillis(),val note:String="",val source:String="MANUAL",val fingerprint:String?=null,val kind:String="EXPENSE",val cycleMonth:String?=null)
 @Entity(tableName="accounts") data class Account(@PrimaryKey val name:String,val type:String,val balance:Double=0.0)
 @Entity(tableName="budgets") data class Budget(@PrimaryKey val month:String,val amount:Double)
 
@@ -30,13 +30,14 @@ data class Expense(@PrimaryKey(autoGenerate=true) val id:Long=0,val amount:Doubl
  @Insert(onConflict=OnConflictStrategy.REPLACE) suspend fun saveBudget(b:Budget)
 }
 
-@Database(entities=[Expense::class,Account::class,Budget::class],version=3,exportSchema=true)
+@Database(entities=[Expense::class,Account::class,Budget::class],version=4,exportSchema=true)
 abstract class SpendDb:RoomDatabase(){
  abstract fun dao():SpendDao
  companion object {
   @Volatile private var INSTANCE:SpendDb?=null
   private val MIGRATION_1_2=object:Migration(1,2){override fun migrate(db:androidx.sqlite.db.SupportSQLiteDatabase){db.execSQL("ALTER TABLE transactions ADD COLUMN fingerprint TEXT")}}
   private val MIGRATION_2_3=object:Migration(2,3){override fun migrate(db:androidx.sqlite.db.SupportSQLiteDatabase){db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_transactions_fingerprint ON transactions(fingerprint)")}}
-  fun get(c:Context)=INSTANCE?: synchronized(this){INSTANCE?:Room.databaseBuilder(c.applicationContext,SpendDb::class.java,"quickspend.db").addMigrations(MIGRATION_1_2,MIGRATION_2_3).build().also{INSTANCE=it}}
+  private val MIGRATION_3_4=object:Migration(3,4){override fun migrate(db:androidx.sqlite.db.SupportSQLiteDatabase){db.execSQL("ALTER TABLE transactions ADD COLUMN kind TEXT NOT NULL DEFAULT 'EXPENSE'");db.execSQL("ALTER TABLE transactions ADD COLUMN cycleMonth TEXT")}}
+  fun get(c:Context)=INSTANCE?: synchronized(this){INSTANCE?:Room.databaseBuilder(c.applicationContext,SpendDb::class.java,"quickspend.db").addMigrations(MIGRATION_1_2,MIGRATION_2_3,MIGRATION_3_4).build().also{INSTANCE=it}}
  }
 }
