@@ -123,7 +123,7 @@ class SmsReceiver : BroadcastReceiver() {
                             amount = income?.amount ?: parsed!!.amount,
                             merchant = income?.merchant ?: parsed!!.merchant,
                             category = if (income != null) income.merchant else parsed!!.category,
-                            account = income?.account ?: parsed!!.account,
+                            account = if (BankSmsParser.isCreditCardBillPayment(body)) "Savings Account" else income?.account ?: parsed!!.account,
                             date = timestamp,
                             source = "SMS",
                             fingerprint = fingerprint,
