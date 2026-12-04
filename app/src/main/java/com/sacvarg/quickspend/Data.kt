@@ -2,6 +2,7 @@ package com.sacvarg.quickspend
 
 import android.content.Context
 import androidx.room.*
+import androidx.room.migration.Migration
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName="transactions")
