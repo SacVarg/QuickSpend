@@ -1,25 +1,49 @@
 # QuickSpend
 
-QuickSpend is an offline-first Android expense tracker built with Kotlin and Jetpack Compose. It uses INR by default, stores transactions locally with Room, supports manual expense entry, monthly budget tracking, category insights, multiple account labels and optional on-device bank SMS transaction parsing.
+QuickSpend is an offline-first Android expense tracker for INR users. It is built with Kotlin, Jetpack Compose and Room. No sign-in or network connection is required.
+
+## Features currently implemented
+- Manual expense entry with amount, merchant, category and account label
+- Local transaction persistence with Room
+- Monthly spend dashboard and persistent monthly budgets
+- Transaction history with SMS-origin labeling
+- Spending summaries by category and by account
+- Multiple user-created account labels, including savings and credit-card accounts
+- Optional incoming bank SMS detection using an on-device heuristic parser
+- SHA-256 fingerprinting to avoid importing the same SMS body twice
+- JSON backup and restore for transactions, account labels and monthly budgets
+- No mandatory login; INR is the default currency
 
 ## Requirements
 - Android 8.0 (API 26) or later
-- Android Studio Ladybug or newer / JDK 17
+- JDK 17
+- Android SDK platform 35
+- Gradle 8.9 / Android Gradle Plugin 8.7.3
 
-## Build
-Open this repository in Android Studio and allow Gradle sync, then run `./gradlew assembleDebug` or `./gradlew assembleRelease`. The release APK is generated at `app/build/outputs/apk/release/app-release.apk`.
+## Build locally
+Open the project in Android Studio, sync Gradle and run the app configuration.
 
-## Features
-- No sign-in or cloud account required
-- Local Room database
-- INR transaction entry and activity list
-- Monthly budget progress
-- Category-level spending breakdown
-- Multiple named account types (e.g. savings and credit card)
-- Optional SMS_RECEIVED ingestion with on-device keyword/amount parsing
+Command line (with Gradle 8.9 installed):
+```bash
+gradle testDebugUnitTest assembleDebug
+gradle assembleRelease
+```
 
-## Privacy
-SMS access is optional and requested only when enabling automatic detection. Messages are parsed on-device; message bodies are not uploaded. SMS parsing is heuristic and bank formats differ, so imported entries should be checked. The app does not request network access.
+Release output:
+`app/build/outputs/apk/release/app-release.apk`
 
-## Current scope
-This repository is an initial implementation based on product decisions recorded in the project conversation. Cloud backup/synchronization, robust bank-specific parsers, statement reconciliation, CSV/JSON export/import, and a complete automated UI/instrumentation test suite are not yet implemented. The default budget value is currently held in the UI; saving it across restarts is planned for a subsequent implementation pass.
+GitHub Actions runs the unit tests and creates a named APK artifact on pushes to main. Pushing a v* tag builds and attaches the APK to a GitHub Release.
+
+## SMS privacy and accuracy
+SMS detection is optional and permission-gated. The app processes incoming transaction-alert text locally; it does not upload message contents. Parsing is heuristic and bank-specific templates are not yet exhaustive. It may misread a merchant, amount or source account; review imported transactions. SMS permissions are sensitive and distribution through Google Play may require eligibility and policy review.
+
+## Backup
+Use Accounts → Export backup to save a JSON file using Android's document picker. Use Restore backup to replace the current transaction, account and budget data with the contents of a QuickSpend backup. Keep backup files somewhere safe; restore replaces current data.
+
+## Known limitations
+- SMS classification is heuristic, not a guaranteed bank integration.
+- Automatic transaction matching/reconciliation and bank statement import are not implemented.
+- Account records are labels and do not yet maintain reconciled live balances.
+- Transaction editing/deletion and date editing are not yet exposed in the UI.
+- Unit tests currently cover SMS parser behavior; full UI/instrumentation and device testing remain outstanding.
+- Backup is user-triggered JSON export/import, not automatic cloud synchronization.
