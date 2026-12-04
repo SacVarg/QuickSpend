@@ -2,62 +2,77 @@
 
 ## Product decisions
 - Android personal expense tracker with a modern interface.
-- Default currency INR; no mandatory login.
-- Local persistence plus user-controlled backup/restore.
+- INR as the default currency; no mandatory login.
+- Offline-first local storage with user-controlled JSON backup and restore.
 - Monthly budget support.
-- SMS handling: automatic transaction detection, with imported entries visible in transaction history.
-- Multiple accounts, including savings accounts and credit cards.
-- Spending insights by category and account.
+- Manual expense entry plus optional SMS history import and automatic new-message detection.
+- Multiple bank and credit-card account labels.
+- Salary-cycle reporting, income recognition, and spending insights.
 
 ## Functional requirements
-1. Users can create expenses with amount, merchant/description, category and account label. Creation time is recorded automatically.
+1. Users can create expenses with amount, merchant/description, category and account label.
 2. Transactions persist locally across app restarts.
-3. The dashboard shows current-month spend and monthly budget progress.
-4. Users can browse transaction history.
-5. Insights aggregate spending by category and by account label for a user-selected salary cycle.\n6. The selected salary cycle is funded by salary credited on the last Monday-Friday day of the previous calendar month; salary credit is assigned to the following month.\n7. Users can import existing inbox SMS for the selected salary cycle with explicit READ_SMS permission, in addition to optional automatic detection of new SMS.\n8. Salary and other bank credits are recorded as income, not expenses. Credit-card purchases are tracked separately from bank-account spending; detected card bill repayments are excluded from purchase-spend totals.\n9. The dashboard shows salary received, other credits, bank spending, credit-card purchases and category/account breakdown bars.
-6. Users can create multiple account labels and assign transactions to them.
-7. With explicit runtime permission, the app parses incoming bank SMS alerts on-device and infers amount, merchant, category and account type where possible.
-8. Users can use the app without creating an account.
-9. Currency formatting defaults to INR.
-10. Users can export and restore a JSON backup containing transactions, account labels and budgets.
+3. Users can browse, correct and delete transactions.
+4. Users can select a report month and view that month's salary-funded spending cycle.
+5. Salary is expected on the last Monday-Friday day of each calendar month. The app does not assume public holidays.
+6. Salary credited in one calendar month is assigned as funding income to the following month's spending cycle.
+7. Salary and other recognised bank credits are recorded as income, not expenses.
+8. Users can import existing inbox SMS for the selected salary cycle with explicit READ_SMS permission.
+9. With explicit RECEIVE_SMS permission, new bank SMS alerts can be parsed automatically on-device.
+10. SMS parsing attempts to identify amount, merchant, category, salary/other income, and bank or credit-card account.
+11. Credit-card purchases are reported separately from bank-account spending. Recognised credit-card bill repayments are not counted as purchases a second time.
+12. The dashboard shows salary received, additional credits, bank-account spending, credit-card purchases, budget progress and remaining budget.
+13. Insights show category and account breakdowns for the selected salary cycle.
+14. Users can create account labels and assign transactions to them.
+15. Users can export and restore transactions, account labels and budgets using JSON.
+16. Users can use the app without creating an account.
+
+## Salary-cycle rules
+- A salary cycle labelled with a month is funded by salary received on the last weekday of the previous month.
+- "Last working day" means Monday through Friday only. Public holidays are not modelled.
+- Expenses dated on or after the calculated payday are assigned to the next month's cycle; earlier expenses remain in the current month's cycle.
+- The selected cycle includes the previous month's expected payday through the selected month's expected payday.
+- Salary recognition is based on SMS wording such as salary/payroll/credited. The user should review imported transactions because bank message formats vary.
 
 ## Non-functional requirements
 - Android 8.0+ baseline.
 - Offline-first local persistence.
-- SMS access is optional, permission-gated and processed on-device.
-- Invalid/non-positive manual amounts are not saved.
+- SMS permissions are optional and requested only for the corresponding feature.
+- SMS parsing and classification occur on-device.
 - Duplicate SMS bodies are fingerprinted to avoid repeat ingestion.
-- Compose UI, Room persistence and coroutine-based database work.
+- Invalid/non-positive manual amounts are not saved.
 
 ## Architecture
 - Kotlin and Jetpack Compose for UI.
 - Room for local transactions, accounts and budgets.
 - Kotlin Coroutines and Flow for asynchronous persistence/reactive screens.
-- BroadcastReceiver and Android Telephony APIs for optional incoming SMS alerts.
+- Android Telephony APIs and BroadcastReceiver for new incoming SMS.
+- Android SMS inbox provider for explicit selected-cycle history import.
 - Android Storage Access Framework for user-selected JSON backup and restore.
 
 ## Requirement status
 | Requirement | Status |
 |---|---|
-| Manual expense creation | Implemented |
-| Local transaction persistence | Implemented |
-| Monthly spend dashboard | Implemented |
-| Persistent monthly budget | Implemented |
-| Transaction history | Implemented |
-| Category spending insights | Implemented |
-| Account-wise spending insights | Implemented |
-| Multiple account labels | Implemented; balances are not reconciled |
-| Optional SMS ingestion | Implemented with conservative heuristic parsing; rejects common credits/refunds/OTP alerts |
-| Duplicate SMS body prevention | Implemented with a unique database index |
-| INR formatting | Implemented |
-| No mandatory login | Implemented |
-| JSON export/restore | Implemented for transactions, account labels and budgets |
-| Correct/delete a transaction | Implemented; supports correcting SMS-derived category and account labels |
+| Manual expense entry and transaction correction/deletion | Implemented |
+| Local persistence and monthly budgets | Implemented |
+| Selected-month salary-cycle selector | Implemented |
+| Last Monday-Friday payday calculation | Implemented; excludes public holiday calendars |
+| Salary and other bank credit recognition | Implemented with heuristics |
+| Existing SMS import for selected cycle | Implemented; READ_SMS permission required |
+| Automatic new SMS detection | Implemented; RECEIVE_SMS permission required |
+| Credit-card purchase and repayment distinction | Implemented with heuristics |
+| Category and account spending visualisation | Implemented for selected cycle |
+| JSON backup/restore | Implemented; includes income and salary-cycle metadata |
+| No mandatory login and INR defaults | Implemented |
 
 ## Known gaps and validation requirements
-- SMS parsing is heuristic; supported formats and classification accuracy require testing with consented sample messages from each bank. It must not be treated as a guaranteed bank integration.
-- Account labels do not yet maintain live reconciled balances or model transfers and card repayments.
-- Manual transaction date selection is not yet exposed in the UI.
-- Cloud synchronization is not implemented; backup/restore is manual file-based JSON.
-- Automated tests cover common SMS parser cases; database, backup/restore, Compose UI and instrumentation tests remain to be added.
-- Build success is not equivalent to device validation; verify SMS behavior and restore flow on physical devices before production distribution.
+- SMS parsing is heuristic and needs validation against consented sample messages from the user's banks. Incorrectly classified transactions can be corrected in the app.
+- Salary detection depends on the SMS containing recognisable salary/payroll/credit wording. Transfers, cash deposits and unusual payroll formats may not be classified correctly.
+- Weekends are excluded from payday calculation, but Indian bank/public holidays are not.
+- Account labels are not live bank integrations and do not maintain reconciled balances.
+- Credit-card repayments are excluded from spending totals when the SMS wording is recognised; unrecognised repayment formats may need manual correction.
+- Manual transaction date selection is not exposed in the UI.
+- Cloud synchronisation is not implemented; backup/restore is manual file-based JSON.
+- Unit tests cover parser and salary-cycle calculations. Database, backup/restore, Compose UI and physical-device SMS testing remain necessary.
+- READ_SMS and RECEIVE_SMS are sensitive Android permissions. The user must grant them; distribution through Google Play may be subject to SMS permission policy restrictions.
+- Build success is not equivalent to physical-device validation.
