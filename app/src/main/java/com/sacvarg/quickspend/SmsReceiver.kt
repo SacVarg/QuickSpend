@@ -20,6 +20,7 @@ data class ParsedBankDebit(
     val category: String,
     val account: String
 )
+data class ParsedBankIncome(val amount: Double, val merchant: String, val account: String, val isSalary: Boolean)
 
 object BankSmsParser {
     private val debitSignal = Regex(
@@ -32,6 +33,24 @@ object BankSmsParser {
         Regex("(?i)(?:debited|spent|purchase|withdrawn|paid|payment)(?:\\s+(?:by|for|of))?\\s*(?:INR|Rs\\.?|₹)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)"),
         Regex("(?i)(?:INR|Rs\\.?|₹)\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)")
     )
+
+    fun parseIncome(body: String): ParsedBankIncome? {
+        if (Regex("(?i)credit.?card").containsMatchIn(body) && Regex("(?i)payment received|card payment|bill payment").containsMatchIn(body)) return null
+        val salary = Regex("(?i)salary|payroll|sal(?:ary)?\\s+cr").containsMatchIn(body)
+        val creditSignal = Regex("(?i)\\b(credited|credit received|salary|payroll|deposit received)\\b")
+        if (!creditSignal.containsMatchIn(body) || Regex("(?i)refund|reversal|cashback|chargeback|failed|declined|otp").containsMatchIn(body)) return null
+        val patterns = listOf(
+            Regex("(?i)(?:credited|salary|payroll|deposit received)(?:\\s+(?:with|by|of))?\\s*(?:INR|Rs\\.?|₹)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)"),
+            Regex("(?i)(?:INR|Rs\\.?|₹)\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)")
+        )
+        val raw = patterns.firstNotNullOfOrNull { it.find(body)?.groupValues?.get(1) } ?: return null
+        val amount = raw.replace(",", "").toDoubleOrNull()?.takeIf { it > 0 } ?: return null
+        val account = detectAccount(body).takeUnless { it == "Credit Card" } ?: "Savings Account"
+        return ParsedBankIncome(amount, if (salary) "Salary" else "Other Income", account, salary)
+    }
+
+    fun isCreditCardBillPayment(body: String): Boolean =
+        Regex("(?i)(credit.?card.{0,25}(?:bill|payment)|(?:bill|payment).{0,25}credit.?card)").containsMatchIn(body)
 
     fun parse(body: String): ParsedBankDebit? {
         if (!debitSignal.containsMatchIn(body) || nonExpenseSignal.containsMatchIn(body)) return null
@@ -87,7 +106,9 @@ class SmsReceiver : BroadcastReceiver() {
         val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent)
         if (messages.isEmpty()) return
         val body = messages.joinToString(" ") { it.messageBody.orEmpty() }
-        val parsed = BankSmsParser.parse(body) ?: return
+        val income = BankSmsParser.parseIncome(body)
+        val parsed = if (income == null) BankSmsParser.parse(body) else null
+        if (income == null && parsed == null) return
         val timestamp = messages.minOfOrNull { it.timestampMillis } ?: System.currentTimeMillis()
         val fingerprint = MessageDigest.getInstance("SHA-256")
             .digest(body.trim().lowercase(Locale.ROOT).toByteArray())
@@ -99,13 +120,15 @@ class SmsReceiver : BroadcastReceiver() {
                 if (dao.fingerprintCount(fingerprint) == 0) {
                     dao.add(
                         Expense(
-                            amount = parsed.amount,
-                            merchant = parsed.merchant,
-                            category = parsed.category,
-                            account = parsed.account,
+                            amount = income?.amount ?: parsed!!.amount,
+                            merchant = income?.merchant ?: parsed!!.merchant,
+                            category = if (income != null) income.merchant else parsed!!.category,
+                            account = income?.account ?: parsed!!.account,
                             date = timestamp,
                             source = "SMS",
-                            fingerprint = fingerprint
+                            fingerprint = fingerprint,
+                            kind = when { income?.isSalary == true -> "SALARY"; income != null -> "INCOME"; BankSmsParser.isCreditCardBillPayment(body) -> "CARD_PAYMENT"; else -> "EXPENSE" },
+                            cycleMonth = if (income?.isSalary == true) SalaryCycle.salaryCycleFor(timestamp) else SalaryCycle.expenseCycleFor(timestamp)
                         )
                     )
                 }
