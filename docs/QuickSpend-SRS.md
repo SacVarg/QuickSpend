@@ -47,16 +47,17 @@
 | Category spending insights | Implemented |
 | Account-wise spending insights | Implemented |
 | Multiple account labels | Implemented; balances are not reconciled |
-| Optional SMS ingestion | Implemented with heuristic parsing |
-| Duplicate SMS body prevention | Implemented |
+| Optional SMS ingestion | Implemented with conservative heuristic parsing; rejects common credits/refunds/OTP alerts |
+| Duplicate SMS body prevention | Implemented with a unique database index |
 | INR formatting | Implemented |
 | No mandatory login | Implemented |
 | JSON export/restore | Implemented for transactions, account labels and budgets |
+| Correct/delete a transaction | Implemented; supports correcting SMS-derived category and account labels |
 
 ## Known gaps and validation requirements
 - SMS parsing is heuristic; supported formats and classification accuracy require testing with consented sample messages from each bank. It must not be treated as a guaranteed bank integration.
 - Account labels do not yet maintain live reconciled balances or model transfers and card repayments.
-- Transaction editing, deletion and manual date selection are not yet exposed in the UI.
+- Manual transaction date selection is not yet exposed in the UI.
 - Cloud synchronization is not implemented; backup/restore is manual file-based JSON.
-- Automated tests currently cover parser cases only. Database, backup/restore, Compose UI and instrumentation tests remain to be added.
+- Automated tests cover common SMS parser cases; database, backup/restore, Compose UI and instrumentation tests remain to be added.
 - Build success is not equivalent to device validation; verify SMS behavior and restore flow on physical devices before production distribution.
