@@ -17,7 +17,8 @@ data class Expense(@PrimaryKey(autoGenerate=true) val id:Long=0,val amount:Doubl
  @Insert(onConflict=OnConflictStrategy.REPLACE) suspend fun insertAll(items:List<Expense>)
  @Query("DELETE FROM transactions") suspend fun clearTransactions()
  @Query("SELECT COUNT(*) FROM transactions WHERE fingerprint=:fingerprint") suspend fun fingerprintCount(fingerprint:String):Int
- @Update suspend fun update(e:Expense)\n @Delete suspend fun delete(e:Expense)
+ @Update suspend fun update(e:Expense)
+ @Delete suspend fun delete(e:Expense)
  @Query("SELECT * FROM accounts ORDER BY name") fun accounts():Flow<List<Account>>
  @Query("SELECT * FROM accounts ORDER BY name") suspend fun accountSnapshot():List<Account>
  @Query("DELETE FROM accounts") suspend fun clearAccounts()
@@ -34,7 +35,8 @@ abstract class SpendDb:RoomDatabase(){
  abstract fun dao():SpendDao
  companion object {
   @Volatile private var INSTANCE:SpendDb?=null
-  private val MIGRATION_1_2=object:Migration(1,2){override fun migrate(db:androidx.sqlite.db.SupportSQLiteDatabase){db.execSQL("ALTER TABLE transactions ADD COLUMN fingerprint TEXT")}}\n  private val MIGRATION_2_3=object:Migration(2,3){override fun migrate(db:androidx.sqlite.db.SupportSQLiteDatabase){db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_transactions_fingerprint ON transactions(fingerprint)")}}
+  private val MIGRATION_1_2=object:Migration(1,2){override fun migrate(db:androidx.sqlite.db.SupportSQLiteDatabase){db.execSQL("ALTER TABLE transactions ADD COLUMN fingerprint TEXT")}}
+  private val MIGRATION_2_3=object:Migration(2,3){override fun migrate(db:androidx.sqlite.db.SupportSQLiteDatabase){db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_transactions_fingerprint ON transactions(fingerprint)")}}
   fun get(c:Context)=INSTANCE?: synchronized(this){INSTANCE?:Room.databaseBuilder(c.applicationContext,SpendDb::class.java,"quickspend.db").addMigrations(MIGRATION_1_2,MIGRATION_2_3).build().also{INSTANCE=it}}
  }
 }
