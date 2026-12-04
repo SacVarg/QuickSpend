@@ -10,7 +10,9 @@ object BackupManager {
   dao.snapshot().forEach{e->tx.put(JSONObject().put("amount",e.amount).put("merchant",e.merchant).put("category",e.category).put("account",e.account).put("date",e.date).put("note",e.note).put("source",e.source))}
   val ac=JSONArray()
   dao.accountSnapshot().forEach{a->ac.put(JSONObject().put("name",a.name).put("type",a.type).put("balance",a.balance))}
-  root.put("transactions",tx).put("accounts",ac)
+  val budgets=JSONArray()
+  dao.budgetSnapshot().forEach{b->budgets.put(JSONObject().put("month",b.month).put("amount",b.amount))}
+  root.put("transactions",tx).put("accounts",ac).put("budgets",budgets)
   return root.toString(2)
  }
  suspend fun restore(dao:SpendDao,json:String) {
@@ -32,5 +34,9 @@ object BackupManager {
   dao.insertAll(expenses)
   dao.clearAccounts()
   accounts.forEach{dao.saveAccount(it)}
+  val bs=root.optJSONArray("budgets")?:JSONArray()
+  val restoredBudgets=buildList{for(i in 0 until bs.length()){val o=bs.getJSONObject(i);val month=o.optString("month");val amount=o.optDouble("amount");if(month.length==7 && month[4]=='-' && amount>0)add(Budget(month,amount))}}
+  dao.clearBudgets()
+  dao.insertBudgets(restoredBudgets)
  }
 }
