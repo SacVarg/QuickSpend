@@ -29,7 +29,7 @@ jobs:
       - name: Build release APK
         run: gradle testDebugUnitTest assembleRelease
       - name: Name release APK
-        run: cp app/build/outputs/apk/release/app-release.apk QuickSpend-${GITHUB_REF_NAME}.apk
+        run: cp app/build/outputs/apk/release/*.apk QuickSpend-${GITHUB_REF_NAME}.apk
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
