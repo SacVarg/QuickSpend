@@ -75,7 +75,8 @@ class DeduplicationTest {
         val first = "HDFC Bank: Rs. 499.00 debited from A/c XX1234 on 10-Dec via UPI to ZOMATO. Avl Bal Rs 10,000"
         val second = "HDFC Bank: INR 499 debited from your account XX1234 via UPI at ZOMATO on 10-Dec. Available balance Rs 10,000"
         val a = row(first, time(10, 15, 0), id = 2L)
-        val b = row(second, time(10, 15, 45))
+        // 45 seconds later, still well inside the dedup time window.
+        val b = row(second, time(10, 15, 0) + 45_000)
         assertTrue("Fingerprints should differ for different wording", a.fingerprint != b.fingerprint)
         val match = DuplicateDetector.findDuplicate(b, listOf(a))
         assertNotNull(
