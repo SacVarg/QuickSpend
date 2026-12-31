@@ -1,5 +1,7 @@
 package com.sacvarg.quickspend.ui
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -26,10 +29,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sacvarg.quickspend.AccountLabels
@@ -51,6 +57,7 @@ fun ActivityScreen(
     selectedFilter: String?,
     onSelectFilter: (String?) -> Unit,
     onSelectMonth: (YearMonth) -> Unit,
+    onAddExpense: () -> Unit,
     onUpdate: (Expense) -> Unit,
     onDelete: (Expense) -> Unit
 ) {
@@ -67,7 +74,14 @@ fun ActivityScreen(
         accountOptions = accountOptions,
         cardOptions = cards,
         emptyTitle = "No transactions for ${Format.monthLabel(selectedMonth)}",
-        emptySubtitle = "Add one or import SMS from Accounts",
+        emptySubtitle = if (activeFilter == null) {
+            "Add one manually or import SMS from Accounts."
+        } else {
+            "Nothing recorded for $activeFilter in this cycle."
+        },
+        emptyIcon = Icons.Filled.ReceiptLong,
+        emptyActionLabel = "Add expense",
+        onEmptyAction = onAddExpense,
         header = {
             Column {
                 MonthSelector(selected = selectedMonth, onSelect = onSelectMonth)
@@ -115,7 +129,7 @@ fun ActivityScreen(
 
 @Composable
 private fun AccountSummaryCard(summary: AccountSummary) {
-    var showAllCategories by remember(
+    var showAllCategories by rememberSaveable(
         summary.label,
         summary.spending,
         summary.categories.size
@@ -124,6 +138,12 @@ private fun AccountSummaryCard(summary: AccountSummary) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
+            .animateContentSize(
+                animationSpec = tween(
+                    durationMillis = SpendMotion.standard,
+                    easing = SpendMotion.easing
+                )
+            )
             .padding(bottom = SpendSpacing.xs),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -224,7 +244,9 @@ private fun AccountSummaryCard(summary: AccountSummary) {
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = SpendSpacing.lg, bottom = SpendSpacing.xxs)
+                    modifier = Modifier
+                        .padding(top = SpendSpacing.lg, bottom = SpendSpacing.xxs)
+                        .semantics { heading() }
                 )
                 val visibleCategories = if (showAllCategories) {
                     summary.categories

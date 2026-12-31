@@ -47,7 +47,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -97,8 +101,8 @@ fun AccountsScreen(
         smsGranted = grants[Manifest.permission.RECEIVE_SMS] == true
     }
 
-    var name by remember { mutableStateOf("") }
-    var type by remember { mutableStateOf(ACCOUNT_TYPES.first()) }
+    var name by rememberSaveable { mutableStateOf("") }
+    var type by rememberSaveable { mutableStateOf(ACCOUNT_TYPES.first()) }
     var showAddAccount by rememberSaveable { mutableStateOf(false) }
     var showDuplicateCheck by rememberSaveable { mutableStateOf(false) }
     var showAuditLog by rememberSaveable { mutableStateOf(false) }
@@ -121,15 +125,18 @@ fun AccountsScreen(
         Text(
             "Accounts & cards",
             style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(top = SpendSpacing.sm)
+            modifier = Modifier
+                .padding(top = SpendSpacing.sm)
+                .semantics { heading() }
         )
 
         if (bankFilterLabels.isEmpty() && cardFilterLabels.isEmpty()) {
-            Text(
-                "No accounts or cards detected yet. Add an expense or import bank SMS to see them here.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = SpendSpacing.sm)
+            EmptyState(
+                title = "No accounts or cards yet",
+                subtitle = "Add an expense or import bank SMS to see them here.",
+                icon = Icons.Filled.AccountBalance,
+                actionLabel = "Import SMS",
+                onAction = onImportSms
             )
         } else {
             if (bankFilterLabels.isNotEmpty()) {
@@ -253,7 +260,11 @@ fun AccountsScreen(
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
         )
 
-        Text("SMS detection", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "SMS detection",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() }
+        )
         Text(
             if (smsGranted) {
                 "New-alert detection is enabled. Incoming debits, credits and salary are parsed on-device. Bank formats vary, so review imported entries."
@@ -325,7 +336,11 @@ fun AccountsScreen(
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
         )
 
-        Text("Backup & restore", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Backup & restore",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() }
+        )
         Text(
             "Export transactions, accounts and budgets to a JSON file, or restore from a previous QuickSpend backup. Restoring replaces current data.",
             style = MaterialTheme.typography.bodyMedium,
@@ -356,21 +371,10 @@ fun AccountsScreen(
             ) { Text("Restore backup") }
         }
         if (backupBusy) {
-            Row(
-                modifier = Modifier.padding(top = SpendSpacing.sm),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp),
-                    strokeWidth = 2.dp
-                )
-                Spacer(Modifier.width(SpendSpacing.sm))
-                Text(
-                    "Working…",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            BusyIndicator(
+                message = "Working…",
+                modifier = Modifier.padding(top = SpendSpacing.sm)
+            )
         }
         backupMessage?.let { message ->
             StatusBanner(
@@ -390,7 +394,11 @@ fun AccountsScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Duplicate check", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Duplicate check",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() }
+            )
             TextButton(onClick = { showDuplicateCheck = !showDuplicateCheck }) {
                 Text(
                     when {
@@ -492,7 +500,9 @@ private fun SectionLabel(text: String, top: androidx.compose.ui.unit.Dp) {
         style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = top, bottom = SpendSpacing.xs)
+        modifier = Modifier
+            .padding(top = top, bottom = SpendSpacing.xs)
+            .semantics { heading() }
     )
 }
 
@@ -517,7 +527,12 @@ private fun AccountIdentityRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = SpendSpacing.sm)
-            .clickable(onClick = onClick),
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(
+                role = Role.Button,
+                onClickLabel = "View transactions for $label",
+                onClick = onClick
+            ),
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
@@ -561,7 +576,7 @@ private fun AccountIdentityRow(
             }
             Icon(
                 Icons.Filled.ChevronRight,
-                contentDescription = "Open $label",
+                contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp)
             )

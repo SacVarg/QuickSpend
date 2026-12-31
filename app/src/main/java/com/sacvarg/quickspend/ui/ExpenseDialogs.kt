@@ -35,10 +35,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -64,12 +67,14 @@ fun AddExpenseDialog(
     onDismiss: () -> Unit,
     onSave: (amount: Double, merchant: String, category: String, account: String) -> Unit
 ) {
-    var amount by remember { mutableStateOf("") }
-    var merchant by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf(CATEGORIES.first()) }
-    var account by remember { mutableStateOf(accountOptions.firstOrNull() ?: "Savings Account") }
-    var amountError by remember { mutableStateOf<String?>(null) }
-    var merchantError by remember { mutableStateOf<String?>(null) }
+    var amount by rememberSaveable { mutableStateOf("") }
+    var merchant by rememberSaveable { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf(CATEGORIES.first()) }
+    var account by rememberSaveable {
+        mutableStateOf(accountOptions.firstOrNull() ?: "Savings Account")
+    }
+    var amountError by rememberSaveable { mutableStateOf<String?>(null) }
+    var merchantError by rememberSaveable { mutableStateOf<String?>(null) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val amountFocusRequester = remember { FocusRequester() }
 
@@ -171,10 +176,10 @@ fun EditExpenseDialog(
     onDeleteRequest: (() -> Unit)? = null,
     onSave: (Expense) -> Unit
 ) {
-    var amount by remember(expense.id) { mutableStateOf(expense.amount.toString()) }
-    var merchant by remember(expense.id) { mutableStateOf(expense.merchant) }
-    var category by remember(expense.id) { mutableStateOf(expense.category) }
-    var account by remember(expense.id) {
+    var amount by rememberSaveable(expense.id) { mutableStateOf(expense.amount.toString()) }
+    var merchant by rememberSaveable(expense.id) { mutableStateOf(expense.merchant) }
+    var category by rememberSaveable(expense.id) { mutableStateOf(expense.category) }
+    var account by rememberSaveable(expense.id) {
         mutableStateOf(
             if (AccountLabels.isCreditCard(expense.account, expense.accountType)) {
                 AccountLabels.display(expense.account, expense.cardLast4)
@@ -183,11 +188,11 @@ fun EditExpenseDialog(
             }
         )
     }
-    var type by remember(expense.id) { mutableStateOf(normalizeKind(expense.kind)) }
-    var targetAccount by remember(expense.id) { mutableStateOf(expense.targetAccount) }
-    var targetCardLast4 by remember(expense.id) { mutableStateOf(expense.targetCardLast4) }
-    var amountError by remember(expense.id) { mutableStateOf<String?>(null) }
-    var merchantError by remember(expense.id) { mutableStateOf<String?>(null) }
+    var type by rememberSaveable(expense.id) { mutableStateOf(normalizeKind(expense.kind)) }
+    var targetAccount by rememberSaveable(expense.id) { mutableStateOf(expense.targetAccount) }
+    var targetCardLast4 by rememberSaveable(expense.id) { mutableStateOf(expense.targetCardLast4) }
+    var amountError by rememberSaveable(expense.id) { mutableStateOf<String?>(null) }
+    var merchantError by rememberSaveable(expense.id) { mutableStateOf<String?>(null) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val cardLabels = cardOptions.map { it.display }.distinct()
@@ -394,7 +399,9 @@ private fun ExpenseFormFields(
             ),
             singleLine = true,
             shape = MaterialTheme.shapes.small,
-            modifier = amountModifier
+            modifier = amountModifier.semantics {
+                if (amountErrorText != null) error(amountErrorText)
+            }
         )
         OutlinedTextField(
             value = merchant,
@@ -406,9 +413,14 @@ private fun ExpenseFormFields(
             } else {
                 null
             },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             singleLine = true,
             shape = MaterialTheme.shapes.small,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics {
+                    if (merchantErrorText != null) error(merchantErrorText)
+                }
         )
         Text(
             "Category",
@@ -462,8 +474,8 @@ fun EditBudgetDialog(
     onDismiss: () -> Unit,
     onSave: (Double) -> Unit
 ) {
-    var value by remember { mutableStateOf(current.toString()) }
-    var error by remember { mutableStateOf("") }
+    var value by rememberSaveable { mutableStateOf(current.toString()) }
+    var error by rememberSaveable { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,

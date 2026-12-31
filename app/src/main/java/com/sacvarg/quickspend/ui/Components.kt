@@ -1,5 +1,11 @@
 package com.sacvarg.quickspend.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +45,8 @@ import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -56,6 +64,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,9 +72,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -97,6 +110,9 @@ fun TransactionList(
     modifier: Modifier = Modifier,
     emptyTitle: String = "No expenses yet",
     emptySubtitle: String = "Add an expense to get started",
+    emptyIcon: ImageVector = Icons.Filled.Savings,
+    emptyActionLabel: String? = null,
+    onEmptyAction: (() -> Unit)? = null,
     cardOptions: List<CardIdentity> = emptyList(),
     header: (@Composable () -> Unit)? = null,
     onUpdate: (Expense) -> Unit,
@@ -106,7 +122,13 @@ fun TransactionList(
     var deleting by remember { mutableStateOf<Expense?>(null) }
 
     if (expenses.isEmpty() && header == null) {
-        EmptyState(emptyTitle, emptySubtitle)
+        EmptyState(
+            title = emptyTitle,
+            subtitle = emptySubtitle,
+            icon = emptyIcon,
+            actionLabel = emptyActionLabel,
+            onAction = onEmptyAction
+        )
     } else {
         LazyColumn(
             modifier = modifier
@@ -118,7 +140,15 @@ fun TransactionList(
                 item(key = "header") { header() }
             }
             if (expenses.isEmpty()) {
-                item(key = "empty") { EmptyState(emptyTitle, emptySubtitle) }
+                item(key = "empty") {
+                    EmptyState(
+                        title = emptyTitle,
+                        subtitle = emptySubtitle,
+                        icon = emptyIcon,
+                        actionLabel = emptyActionLabel,
+                        onAction = onEmptyAction
+                    )
+                }
             } else {
                 itemsIndexed(expenses, key = { _, expense -> expense.id }) { index, expense ->
                     if (index > 0) {
@@ -170,7 +200,7 @@ private fun TransactionRow(
     expense: Expense,
     onClick: () -> Unit
 ) {
-    var expanded by remember(expense.id) { mutableStateOf(false) }
+    var expanded by rememberSaveable(expense.id) { mutableStateOf(false) }
     val kind = normalizeKind(expense.kind)
     val isCredit = kind == KIND_INCOME || kind == KIND_SALARY ||
         kind == KIND_REFUND || kind == KIND_REVERSAL
@@ -217,7 +247,11 @@ private fun TransactionRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(
+                role = Role.Button,
+                onClickLabel = "Edit ${expense.merchant}",
+                onClick = onClick
+            )
     ) {
         Row(
             modifier = Modifier
@@ -231,7 +265,7 @@ private fun TransactionRow(
             ) {
                 Icon(
                     imageVector = rowIcon,
-                    contentDescription = typeLabel,
+                    contentDescription = null,
                     tint = rowTint,
                     modifier = Modifier
                         .padding(9.dp)
@@ -284,7 +318,14 @@ private fun TransactionRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
-                    .clickable { expanded = !expanded }
+                    .clickable(
+                        role = Role.Button,
+                        onClickLabel = if (expanded) "Hide details" else "View details",
+                        onClick = { expanded = !expanded }
+                    )
+                    .semantics {
+                        stateDescription = if (expanded) "Expanded" else "Collapsed"
+                    }
                     .padding(start = 52.dp, end = SpendSpacing.xs),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -306,7 +347,21 @@ private fun TransactionRow(
                     modifier = Modifier.size(20.dp)
                 )
             }
-            if (expanded) {
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically(
+                    animationSpec = tween(
+                        durationMillis = SpendMotion.standard,
+                        easing = SpendMotion.easing
+                    )
+                ) + fadeIn(tween(SpendMotion.fast)),
+                exit = shrinkVertically(
+                    animationSpec = tween(
+                        durationMillis = SpendMotion.fast,
+                        easing = SpendMotion.easing
+                    )
+                ) + fadeOut(tween(SpendMotion.fast))
+            ) {
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                     shape = MaterialTheme.shapes.small,
@@ -361,7 +416,9 @@ fun StatusBanner(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .semantics { liveRegion = LiveRegionMode.Polite },
+            .semantics {
+                liveRegion = if (isError) LiveRegionMode.Assertive else LiveRegionMode.Polite
+            },
         shape = MaterialTheme.shapes.small,
         color = container,
         contentColor = content
@@ -395,16 +452,23 @@ fun StatusBanner(
 }
 
 @Composable
-fun EmptyState(title: String, subtitle: String) {
+fun EmptyState(
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    icon: ImageVector = Icons.Filled.Savings,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null
+) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(SpendSpacing.xxxl),
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(
-                Icons.Filled.Savings,
+                icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
                 modifier = Modifier.size(44.dp)
@@ -413,7 +477,8 @@ fun EmptyState(title: String, subtitle: String) {
             Text(
                 title,
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.semantics { heading() }
             )
             Spacer(Modifier.height(SpendSpacing.xs))
             Text(
@@ -421,7 +486,41 @@ fun EmptyState(title: String, subtitle: String) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            if (actionLabel != null && onAction != null) {
+                Button(
+                    onClick = onAction,
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.padding(top = SpendSpacing.lg)
+                ) {
+                    Text(actionLabel, style = MaterialTheme.typography.labelLarge)
+                }
+            }
         }
+    }
+}
+
+/** Compact, accessible progress row used for SMS imports and backup operations. */
+@Composable
+fun BusyIndicator(
+    message: String,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        CircularProgressIndicator(
+            modifier = Modifier.size(16.dp),
+            strokeWidth = 2.dp
+        )
+        Spacer(Modifier.width(SpendSpacing.sm))
+        Text(
+            message,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -466,6 +565,12 @@ fun MeterBar(
             .height(8.dp)
             .clip(RoundedCornerShape(4.dp))
             .background(trackColor)
+            .semantics {
+                progressBarRangeInfo = ProgressBarRangeInfo(
+                    current = fraction.coerceIn(0f, 1f),
+                    range = 0f..1f
+                )
+            }
     ) {
         Box(
             Modifier
@@ -509,7 +614,7 @@ fun AccountDropdown(
     modifier: Modifier = Modifier,
     label: String = "Paid from"
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
     ExposedDropdownMenuBox(
         expanded = expanded,
         onExpandedChange = { expanded = !expanded },

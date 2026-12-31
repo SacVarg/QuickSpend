@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -29,6 +30,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,6 +50,7 @@ fun HomeScreen(
     onSelectMonth: (YearMonth) -> Unit,
     onEditBudget: () -> Unit,
     onViewAll: () -> Unit,
+    onAddExpense: () -> Unit,
     onUpdate: (Expense) -> Unit,
     onDelete: (Expense) -> Unit
 ) {
@@ -56,7 +60,10 @@ fun HomeScreen(
         cardOptions = cardOptions,
         modifier = Modifier.fillMaxSize(),
         emptyTitle = "No transactions in ${Format.monthLabel(summary.month)}",
-        emptySubtitle = "Add one or import SMS from Accounts",
+        emptySubtitle = "Add one manually or import SMS from Accounts.",
+        emptyIcon = Icons.Filled.ReceiptLong,
+        emptyActionLabel = "Add expense",
+        onEmptyAction = onAddExpense,
         header = {
             Column {
                 MonthSelector(selected = summary.month, onSelect = onSelectMonth)
@@ -77,7 +84,8 @@ fun HomeScreen(
                 ) {
                     Text(
                         "Recent transactions",
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.semantics { heading() }
                     )
                     TextButton(onClick = onViewAll) {
                         Text("See all", style = MaterialTheme.typography.labelLarge)

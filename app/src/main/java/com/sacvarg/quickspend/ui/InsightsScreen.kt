@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -32,6 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,7 +51,8 @@ import kotlin.math.roundToInt
 fun InsightsScreen(
     summary: CycleSummary,
     monthExpenses: List<Expense>,
-    onSelectMonth: (YearMonth) -> Unit
+    onSelectMonth: (YearMonth) -> Unit,
+    onAddExpense: () -> Unit
 ) {
     val total = monthExpenses.sumOf { it.amount }
     val categories = monthExpenses
@@ -72,7 +76,10 @@ fun InsightsScreen(
         if (monthExpenses.isEmpty()) {
             EmptyState(
                 title = "Nothing to analyse yet",
-                subtitle = "Add expenses to see your spending patterns here"
+                subtitle = "Add an expense to see your spending patterns here.",
+                icon = Icons.Filled.BarChart,
+                actionLabel = "Add expense",
+                onAction = onAddExpense
             )
         } else {
             Text(
@@ -80,7 +87,9 @@ fun InsightsScreen(
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = SpendSpacing.xl)
+                modifier = Modifier
+                    .padding(top = SpendSpacing.xl)
+                    .semantics { heading() }
             )
             categories.forEachIndexed { index, item ->
                 CategoryInsightRow(
@@ -99,7 +108,8 @@ fun InsightsScreen(
                 "By account · ${Format.monthLabel(summary.month)}",
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.semantics { heading() }
             )
             accounts.forEach { (name, value) ->
                 val isCard = AccountLabels.isCreditCard(name, null)

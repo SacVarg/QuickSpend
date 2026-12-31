@@ -1,5 +1,8 @@
 package com.sacvarg.quickspend.ui
 
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -20,6 +23,15 @@ import androidx.compose.ui.unit.sp
 
 /** Signature mint accent used on the hero card and positive financial states. */
 val Mint = Color(0xFFB9F2D0)
+
+/** Shared motion scale for calm, consistent transitions. */
+object SpendMotion {
+    const val fast: Int = 140
+    const val standard: Int = 220
+    const val emphasized: Int = 320
+    val easing: Easing = FastOutSlowInEasing
+    val emphasizedEasing: Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+}
 
 /** Shared spacing scale so screens keep a calm, predictable rhythm. */
 object SpendSpacing {
