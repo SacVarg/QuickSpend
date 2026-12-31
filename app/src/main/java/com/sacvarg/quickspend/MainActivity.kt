@@ -1,5 +1,6 @@
 package com.sacvarg.quickspend
 
+import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -45,12 +46,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sacvarg.quickspend.ui.AccountsScreen
 import com.sacvarg.quickspend.ui.ActivityScreen
 import com.sacvarg.quickspend.ui.AddExpenseDialog
+import com.sacvarg.quickspend.ui.CycleSummary
 import com.sacvarg.quickspend.ui.EditBudgetDialog
 import com.sacvarg.quickspend.ui.Format
 import com.sacvarg.quickspend.ui.HomeScreen
 import com.sacvarg.quickspend.ui.InsightsScreen
 import com.sacvarg.quickspend.ui.QuickSpendTheme
 import kotlinx.coroutines.launch
+import java.time.YearMonth
+import java.util.Calendar
 
 /** Bottom navigation destinations. */
 enum class Page(val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
@@ -85,17 +89,38 @@ fun QuickSpendApp() {
         var page by remember { mutableStateOf(Page.HOME) }
         var showAddDialog by remember { mutableStateOf(false) }
         var showBudgetDialog by remember { mutableStateOf(false) }
+        var selectedMonth by remember { mutableStateOf(YearMonth.now()) }
 
-        val monthKey = remember { Format.currentMonthKey() }
-        val monthStart = remember { Format.monthStart() }
+        val monthKey = selectedMonth.toString()
         var savedBudget by remember { mutableStateOf<Double?>(null) }
         LaunchedEffect(monthKey) { savedBudget = dao.budget(monthKey)?.amount }
         val budgetAmount = savedBudget ?: DEFAULT_BUDGET
 
-        val monthExpenses = remember(allExpenses, monthStart) {
-            allExpenses.filter { it.date >= monthStart }
+        val cycleRows = remember(allExpenses, monthKey) {
+            allExpenses.filter { expense ->
+                val cycle = expense.cycleMonth ?: if (expense.kind == KIND_SALARY) {
+                    SalaryCycle.salaryCycleFor(expense.date)
+                } else {
+                    SalaryCycle.expenseCycleFor(expense.date)
+                }
+                cycle == monthKey
+            }
         }
-        val monthSpend = remember(monthExpenses) { monthExpenses.sumOf { it.amount } }
+        val cycleExpenses = remember(cycleRows) { cycleRows.filter { it.kind == KIND_EXPENSE } }
+        val summary = remember(cycleRows, cycleExpenses, selectedMonth) {
+            val previousMonth = selectedMonth.minusMonths(1)
+            CycleSummary(
+                month = selectedMonth,
+                spent = cycleExpenses.sumOf { it.amount },
+                salaryIncome = cycleRows.filter { it.kind == KIND_SALARY }.sumOf { it.amount },
+                otherIncome = cycleRows.filter { it.kind == KIND_INCOME }.sumOf { it.amount },
+                bankSpend = cycleExpenses.filter { !it.account.contains("credit", true) }.sumOf { it.amount },
+                cardSpend = cycleExpenses.filter { it.account.contains("credit", true) }.sumOf { it.amount },
+                expectedSalaryDate = Format.date(
+                    SalaryCycle.lastWorkingDay(previousMonth.year, previousMonth.monthValue - 1)
+                )
+            )
+        }
 
         var backupMessage by remember { mutableStateOf<String?>(null) }
         var backupFailed by remember { mutableStateOf(false) }
@@ -133,6 +158,36 @@ fun QuickSpendApp() {
                     backupMessage = "Restore failed: invalid backup"
                     backupFailed = true
                 }
+            }
+        }
+
+        var smsStatus by remember { mutableStateOf<String?>(null) }
+        var smsStatusFailed by remember { mutableStateOf(false) }
+        val importMonth = remember(selectedMonth) {
+            Calendar.getInstance().apply {
+                set(selectedMonth.year, selectedMonth.monthValue - 1, 1, 0, 0, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+        }
+        val importSmsHistory = rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { granted ->
+            if (granted) {
+                val month = importMonth
+                val label = Format.monthLabel(selectedMonth)
+                scope.launch {
+                    try {
+                        val count = SmsHistoryImporter.importCycle(context, dao, month)
+                        smsStatus = "Imported $count SMS transactions for $label"
+                        smsStatusFailed = false
+                    } catch (e: Exception) {
+                        smsStatus = "SMS import failed"
+                        smsStatusFailed = true
+                    }
+                }
+            } else {
+                smsStatus = "SMS reading permission was not granted"
+                smsStatusFailed = true
             }
         }
 
@@ -197,10 +252,11 @@ fun QuickSpendApp() {
             ) {
                 when (page) {
                     Page.HOME -> HomeScreen(
-                        expenses = allExpenses,
-                        monthSpend = monthSpend,
+                        expenses = cycleRows,
+                        summary = summary,
                         budget = budgetAmount,
                         accountOptions = accountOptions,
+                        onSelectMonth = { selectedMonth = it },
                         onEditBudget = { showBudgetDialog = true },
                         onViewAll = { page = Page.ACTIVITY },
                         onUpdate = { expense -> scope.launch { dao.update(expense) } },
@@ -212,11 +268,21 @@ fun QuickSpendApp() {
                         onUpdate = { expense -> scope.launch { dao.update(expense) } },
                         onDelete = { expense -> scope.launch { dao.delete(expense) } }
                     )
-                    Page.INSIGHTS -> InsightsScreen(monthExpenses)
+                    Page.INSIGHTS -> InsightsScreen(
+                        summary = summary,
+                        monthExpenses = cycleExpenses,
+                        onSelectMonth = { selectedMonth = it }
+                    )
                     Page.ACCOUNTS -> AccountsScreen(
                         accounts = accounts,
+                        monthLabel = Format.monthLabel(selectedMonth),
+                        smsStatus = smsStatus,
+                        smsStatusFailed = smsStatusFailed,
                         onAddAccount = { name, type ->
                             scope.launch { dao.saveAccount(Account(name, type)) }
+                        },
+                        onImportSms = {
+                            importSmsHistory.launch(Manifest.permission.READ_SMS)
                         },
                         onExportBackup = { exportBackup.launch("QuickSpend-backup.json") },
                         onRestoreBackup = {

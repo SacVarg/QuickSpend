@@ -19,7 +19,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 /** Canonical category labels used across manual entry and SMS auto-categorisation. */
-val CATEGORIES = listOf("Food", "Transport", "Shopping", "Bills", "Health", "Other")
+val CATEGORIES = listOf(
+    "Food", "Groceries", "Transport", "Fuel", "Shopping", "Bills", "Health",
+    "Entertainment", "Travel", "Education", "Home", "Personal Care",
+    "Fees & Charges", "Other"
+)
 
 /** Fallback monthly budget until the user sets one. */
 const val DEFAULT_BUDGET = 15000.0
@@ -27,6 +31,12 @@ const val DEFAULT_BUDGET = 15000.0
 /** Provenance labels for transactions. */
 const val SOURCE_MANUAL = "MANUAL"
 const val SOURCE_SMS = "SMS"
+
+/** Transaction kinds: income rows are credited, card payments are transfers. */
+const val KIND_EXPENSE = "EXPENSE"
+const val KIND_SALARY = "SALARY"
+const val KIND_INCOME = "INCOME"
+const val KIND_CARD_PAYMENT = "CARD_PAYMENT"
 
 @Entity(
     tableName = "transactions",
@@ -41,7 +51,10 @@ data class Expense(
     val date: Long = System.currentTimeMillis(),
     val note: String = "",
     val source: String = SOURCE_MANUAL,
-    val fingerprint: String? = null
+    val fingerprint: String? = null,
+    val kind: String = KIND_EXPENSE,
+    /** Salary-cycle month ("yyyy-MM") the transaction is attributed to; null = derive from date. */
+    val cycleMonth: String? = null
 )
 
 @Entity(tableName = "accounts")
@@ -132,7 +145,7 @@ interface SpendDao {
 
 @Database(
     entities = [Expense::class, Account::class, Budget::class],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class SpendDb : RoomDatabase() {
@@ -157,6 +170,13 @@ abstract class SpendDb : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE transactions ADD COLUMN kind TEXT NOT NULL DEFAULT 'EXPENSE'")
+                db.execSQL("ALTER TABLE transactions ADD COLUMN cycleMonth TEXT")
+            }
+        }
+
         fun get(context: Context): SpendDb =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -164,7 +184,7 @@ abstract class SpendDb : RoomDatabase() {
                     SpendDb::class.java,
                     "quickspend.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { INSTANCE = it }
             }

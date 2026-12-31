@@ -55,7 +55,11 @@ private val ACCOUNT_TYPES = listOf("Savings", "Credit Card", "Other")
 @Composable
 fun AccountsScreen(
     accounts: List<Account>,
+    monthLabel: String,
+    smsStatus: String?,
+    smsStatusFailed: Boolean,
     onAddAccount: (name: String, type: String) -> Unit,
+    onImportSms: () -> Unit,
     onExportBackup: () -> Unit,
     onRestoreBackup: () -> Unit,
     backupMessage: String?,
@@ -140,12 +144,12 @@ fun AccountsScreen(
 
         HorizontalDivider(Modifier.padding(vertical = 24.dp))
 
-        Text("Automatic SMS detection", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text("SMS detection", fontSize = 16.sp, fontWeight = FontWeight.Bold)
         Text(
             if (smsGranted) {
-                "Enabled. Incoming debit alerts are parsed on-device. Bank formats vary, so review imported entries."
+                "New-alert detection is enabled. Incoming debits, credits and salary are parsed on-device. Bank formats vary, so review imported entries."
             } else {
-                "Grant SMS permission to auto-import debit alerts. Messages are processed on your device and never uploaded."
+                "Grant SMS permission to auto-import alerts. Messages are processed on your device and never uploaded."
             },
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -159,7 +163,32 @@ fun AccountsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 12.dp)
-            ) { Text("Enable SMS detection") }
+            ) { Text("Enable new SMS detection") }
+        }
+        OutlinedButton(
+            onClick = onImportSms,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 10.dp)
+        ) { Text("Import SMS for $monthLabel") }
+        Text(
+            "Imports bank alerts from your SMS inbox that fall inside the selected salary cycle. Reading the inbox requires an additional permission.",
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp)
+        )
+        smsStatus?.let { message ->
+            Text(
+                message,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (smsStatusFailed) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.secondary
+                },
+                modifier = Modifier.padding(top = 8.dp)
+            )
         }
 
         HorizontalDivider(Modifier.padding(vertical = 24.dp))

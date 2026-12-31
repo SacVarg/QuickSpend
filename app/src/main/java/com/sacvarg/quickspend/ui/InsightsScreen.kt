@@ -1,5 +1,6 @@
 package com.sacvarg.quickspend.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,7 +10,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,14 +24,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sacvarg.quickspend.Expense
+import java.time.YearMonth
 import kotlin.math.roundToInt
 
 /**
- * Month-to-date spending breakdown. Both the category and account sections
- * use the same month window as the dashboard so percentages stay consistent.
+ * Salary-cycle spending breakdown. Category and account sections use the same
+ * cycle window as the dashboard so percentages stay consistent.
  */
 @Composable
-fun InsightsScreen(monthExpenses: List<Expense>) {
+fun InsightsScreen(
+    summary: CycleSummary,
+    monthExpenses: List<Expense>,
+    onSelectMonth: (YearMonth) -> Unit
+) {
     val total = monthExpenses.sumOf { it.amount }
 
     Column(
@@ -40,8 +49,10 @@ fun InsightsScreen(monthExpenses: List<Expense>) {
             "Insights",
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(vertical = 16.dp)
+            modifier = Modifier.padding(top = 16.dp)
         )
+        MonthSelector(selected = summary.month, onSelect = onSelectMonth)
+        SummaryCard(summary)
 
         if (monthExpenses.isEmpty()) {
             EmptyState(
@@ -50,10 +61,11 @@ fun InsightsScreen(monthExpenses: List<Expense>) {
             )
         } else {
             Text(
-                "By category · this month",
+                "By category · ${Format.monthLabel(summary.month)}",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 14.dp)
             )
 
             monthExpenses
@@ -68,7 +80,7 @@ fun InsightsScreen(monthExpenses: List<Expense>) {
             HorizontalDivider(Modifier.padding(vertical = 20.dp))
 
             Text(
-                "By account · this month",
+                "By account · ${Format.monthLabel(summary.month)}",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -98,6 +110,56 @@ fun InsightsScreen(monthExpenses: List<Expense>) {
 
             Spacer(Modifier.height(24.dp))
         }
+    }
+}
+
+@Composable
+private fun SummaryCard(summary: CycleSummary) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            SummaryLine(
+                label = "Salary received",
+                value = Format.inr(summary.salaryIncome),
+                tone = MaterialTheme.colorScheme.secondary
+            )
+            SummaryLine(
+                label = "Other income",
+                value = Format.inr(summary.otherIncome)
+            )
+            SummaryLine(
+                label = "Bank spending",
+                value = Format.inr(summary.bankSpend)
+            )
+            SummaryLine(
+                label = "Credit-card purchases",
+                value = Format.inr(summary.cardSpend)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SummaryLine(
+    label: String,
+    value: String,
+    tone: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = tone)
     }
 }
 

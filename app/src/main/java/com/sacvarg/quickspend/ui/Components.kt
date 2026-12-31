@@ -22,6 +22,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.Receipt
@@ -57,7 +59,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sacvarg.quickspend.CATEGORIES
 import com.sacvarg.quickspend.Expense
+import com.sacvarg.quickspend.KIND_CARD_PAYMENT
+import com.sacvarg.quickspend.KIND_INCOME
+import com.sacvarg.quickspend.KIND_SALARY
 import com.sacvarg.quickspend.SOURCE_SMS
+import java.time.YearMonth
 
 /**
  * Scrollable list of transactions with built-in edit and delete dialogs.
@@ -166,10 +172,16 @@ private fun TransactionRow(
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
+                val isCredit = expense.kind == KIND_SALARY || expense.kind == KIND_INCOME
+                val isCardPayment = expense.kind == KIND_CARD_PAYMENT
                 Text(
-                    "−" + Format.inr(expense.amount),
+                    (if (isCredit) "+" else if (isCardPayment) "↔ " else "−") + Format.inr(expense.amount),
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
+                    color = if (isCredit) {
+                        MaterialTheme.colorScheme.secondary
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    }
                 )
                 if (expense.source == SOURCE_SMS) {
                     Text(
@@ -177,6 +189,21 @@ private fun TransactionRow(
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.secondary
+                    )
+                }
+                if (expense.kind == KIND_SALARY) {
+                    Text(
+                        "Salary",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
+                if (isCardPayment) {
+                    Text(
+                        "Card payment",
+                        fontSize = 10.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -214,6 +241,34 @@ fun EmptyState(title: String, subtitle: String) {
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+    }
+}
+
+/** Month stepper used on the dashboard and insights screens. */
+@Composable
+fun MonthSelector(
+    selected: YearMonth,
+    onSelect: (YearMonth) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        IconButton(onClick = { onSelect(selected.minusMonths(1)) }) {
+            Icon(Icons.Filled.ChevronLeft, contentDescription = "Previous month")
+        }
+        Text(
+            Format.monthLabel(selected),
+            fontWeight = FontWeight.Bold,
+            fontSize = 17.sp
+        )
+        IconButton(onClick = { onSelect(selected.plusMonths(1)) }) {
+            Icon(Icons.Filled.ChevronRight, contentDescription = "Next month")
         }
     }
 }

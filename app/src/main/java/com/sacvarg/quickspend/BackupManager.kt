@@ -8,6 +8,7 @@ object BackupManager {
 
     private const val BACKUP_FORMAT = "quickspend-backup"
     private const val BACKUP_VERSION = 1
+    private val VALID_KINDS = setOf(KIND_EXPENSE, KIND_SALARY, KIND_INCOME, KIND_CARD_PAYMENT)
 
     suspend fun export(dao: SpendDao): String {
         val root = JSONObject()
@@ -24,8 +25,10 @@ object BackupManager {
                 .put("date", expense.date)
                 .put("note", expense.note)
                 .put("source", expense.source)
+                .put("kind", expense.kind)
             // Preserve SMS fingerprints so restored entries still block duplicate imports.
             expense.fingerprint?.let { item.put("fingerprint", it) }
+            expense.cycleMonth?.let { item.put("cycleMonth", it) }
             transactions.put(item)
         }
 
@@ -67,6 +70,10 @@ object BackupManager {
                 val amount = item.getDouble("amount")
                 require(amount > 0) { "Backup contains an invalid transaction" }
                 val fingerprint = item.optString("fingerprint", "").takeIf { it.isNotBlank() }
+                val cycleMonth = item.optString("cycleMonth", "")
+                    .takeIf { it.length == 7 && it[4] == '-' }
+                val kind = item.optString("kind", KIND_EXPENSE)
+                    .takeIf { it in VALID_KINDS } ?: KIND_EXPENSE
                 add(
                     Expense(
                         amount = amount,
@@ -76,7 +83,9 @@ object BackupManager {
                         date = item.optLong("date", System.currentTimeMillis()),
                         note = item.optString("note", ""),
                         source = item.optString("source", SOURCE_MANUAL),
-                        fingerprint = fingerprint
+                        fingerprint = fingerprint,
+                        kind = kind,
+                        cycleMonth = cycleMonth
                     )
                 )
             }

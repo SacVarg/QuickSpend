@@ -11,8 +11,8 @@ import java.security.MessageDigest
 import java.util.Locale
 
 /**
- * Detects incoming bank debit alerts and stores them once per unique message
- * body, guarded by a database-unique fingerprint.
+ * Detects incoming bank alerts (debits, credits, salary) and stores them once
+ * per unique message body + timestamp, guarded by a database-unique fingerprint.
  */
 class SmsReceiver : BroadcastReceiver() {
 
@@ -23,11 +23,13 @@ class SmsReceiver : BroadcastReceiver() {
         if (messages.isEmpty()) return
 
         val body = messages.joinToString(" ") { it.messageBody.orEmpty() }
-        val parsed = BankSmsParser.parse(body) ?: return
+        val income = BankSmsParser.parseIncome(body)
+        val debit = if (income == null) BankSmsParser.parse(body) else null
+        if (income == null && debit == null) return
 
         val timestamp = messages.minOfOrNull { it.timestampMillis } ?: System.currentTimeMillis()
         val fingerprint = MessageDigest.getInstance("SHA-256")
-            .digest(body.trim().lowercase(Locale.ROOT).toByteArray())
+            .digest("$timestamp|${body.trim().lowercase(Locale.ROOT)}".toByteArray())
             .joinToString("") { "%02x".format(it) }
 
         val dao = SpendDb.get(context).dao()
@@ -35,15 +37,27 @@ class SmsReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 if (dao.fingerprintCount(fingerprint) == 0) {
+                    val cardPayment = BankSmsParser.isCreditCardBillPayment(body)
                     dao.add(
                         Expense(
-                            amount = parsed.amount,
-                            merchant = parsed.merchant,
-                            category = parsed.category,
-                            account = parsed.account,
+                            amount = income?.amount ?: debit!!.amount,
+                            merchant = income?.merchant ?: debit!!.merchant,
+                            category = if (income != null) income.merchant else debit!!.category,
+                            account = if (cardPayment) "Savings Account" else income?.account ?: debit!!.account,
                             date = timestamp,
                             source = SOURCE_SMS,
-                            fingerprint = fingerprint
+                            fingerprint = fingerprint,
+                            kind = when {
+                                income?.isSalary == true -> KIND_SALARY
+                                income != null -> KIND_INCOME
+                                cardPayment -> KIND_CARD_PAYMENT
+                                else -> KIND_EXPENSE
+                            },
+                            cycleMonth = if (income?.isSalary == true) {
+                                SalaryCycle.salaryCycleFor(timestamp)
+                            } else {
+                                SalaryCycle.expenseCycleFor(timestamp)
+                            }
                         )
                     )
                 }

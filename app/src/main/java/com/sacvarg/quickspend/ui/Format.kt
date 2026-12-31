@@ -13,19 +13,18 @@ object Format {
     private val currency: NumberFormat = NumberFormat.getCurrencyInstance(Locale("en", "IN"))
     private val dayMonth: DateTimeFormatter =
         DateTimeFormatter.ofPattern("dd MMM", Locale.getDefault())
+    private val fullDate: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.getDefault())
+    private val monthYear: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())
 
     fun inr(amount: Double): String = currency.format(amount)
 
     fun dayMonth(epochMillis: Long): String =
         Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).format(dayMonth)
 
-    /** Current month key in "yyyy-MM" form — matches stored budget rows. */
-    fun currentMonthKey(): String = YearMonth.now().toString()
+    fun date(epochMillis: Long): String =
+        Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).format(fullDate)
 
-    /** First instant of the current month in the device time zone. */
-    fun monthStart(): Long =
-        YearMonth.now().atDay(1)
-            .atStartOfDay(ZoneId.systemDefault())
-            .toInstant()
-            .toEpochMilli()
+    fun monthLabel(month: YearMonth): String = month.format(monthYear)
 }

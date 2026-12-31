@@ -24,6 +24,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sacvarg.quickspend.Expense
+import java.time.YearMonth
+import java.util.Locale
 
 private val HeroGradient =
     Brush.linearGradient(listOf(Color(0xFF1B3A2C), Color(0xFF2E7D5B)))
@@ -31,9 +33,10 @@ private val HeroGradient =
 @Composable
 fun HomeScreen(
     expenses: List<Expense>,
-    monthSpend: Double,
+    summary: CycleSummary,
     budget: Double,
     accountOptions: List<String>,
+    onSelectMonth: (YearMonth) -> Unit,
     onEditBudget: () -> Unit,
     onViewAll: () -> Unit,
     onUpdate: (Expense) -> Unit,
@@ -44,16 +47,13 @@ fun HomeScreen(
             .fillMaxSize()
             .padding(horizontal = 16.dp)
     ) {
-        Spacer(Modifier.height(12.dp))
-        BudgetCard(
-            monthSpend = monthSpend,
-            budget = budget,
-            onEditBudget = onEditBudget
-        )
+        MonthSelector(selected = summary.month, onSelect = onSelectMonth)
+        Spacer(Modifier.height(8.dp))
+        BudgetCard(summary = summary, budget = budget, onEditBudget = onEditBudget)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 20.dp, bottom = 10.dp),
+                .padding(top = 12.dp, bottom = 6.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -64,6 +64,8 @@ fun HomeScreen(
             expenses = expenses.take(6),
             accountOptions = accountOptions,
             modifier = Modifier.weight(1f),
+            emptyTitle = "No transactions in ${Format.monthLabel(summary.month)}",
+            emptySubtitle = "Add one or import SMS from Accounts",
             onUpdate = onUpdate,
             onDelete = onDelete
         )
@@ -72,11 +74,11 @@ fun HomeScreen(
 
 @Composable
 private fun BudgetCard(
-    monthSpend: Double,
+    summary: CycleSummary,
     budget: Double,
     onEditBudget: () -> Unit
 ) {
-    val remaining = (budget - monthSpend).coerceAtLeast(0.0)
+    val remaining = (budget - summary.spent).coerceAtLeast(0.0)
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -87,7 +89,7 @@ private fun BudgetCard(
     ) {
         Column(Modifier.padding(22.dp)) {
             Text(
-                "SPENT THIS MONTH",
+                "SPENT IN ${Format.monthLabel(summary.month).uppercase(Locale.getDefault())}",
                 color = Color.White.copy(alpha = 0.75f),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
@@ -95,12 +97,12 @@ private fun BudgetCard(
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                Format.inr(monthSpend),
+                Format.inr(summary.spent),
                 color = Color.White,
                 fontSize = 34.sp,
                 fontWeight = FontWeight.ExtraBold
             )
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -115,7 +117,7 @@ private fun BudgetCard(
                 )
             }
             MeterBar(
-                fraction = (monthSpend / budget.coerceAtLeast(1.0)).toFloat(),
+                fraction = (summary.spent / budget.coerceAtLeast(1.0)).toFloat(),
                 color = Mint,
                 trackColor = Color.White.copy(alpha = 0.25f),
                 modifier = Modifier.padding(top = 10.dp)
@@ -125,7 +127,53 @@ private fun BudgetCard(
                 color = Mint,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(top = 10.dp)
+                modifier = Modifier.padding(top = 8.dp)
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Text(
+                        "Salary received",
+                        color = Color.White.copy(alpha = 0.7f),
+                        fontSize = 11.sp
+                    )
+                    Text(
+                        Format.inr(summary.salaryIncome),
+                        color = Mint,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        "Other credits",
+                        color = Color.White.copy(alpha = 0.7f),
+                        fontSize = 11.sp
+                    )
+                    Text(
+                        Format.inr(summary.otherIncome),
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+            Text(
+                "Bank ${Format.inr(summary.bankSpend)}  ·  Card ${Format.inr(summary.cardSpend)}",
+                color = Color.White.copy(alpha = 0.75f),
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 12.dp)
+            )
+            Text(
+                "Expected salary: ${summary.expectedSalaryDate} (last weekday)",
+                color = Color.White.copy(alpha = 0.6f),
+                fontSize = 11.sp,
+                modifier = Modifier.padding(top = 4.dp)
             )
         }
     }

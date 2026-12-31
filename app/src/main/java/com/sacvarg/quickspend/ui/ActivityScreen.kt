@@ -11,6 +11,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sacvarg.quickspend.Expense
+import com.sacvarg.quickspend.KIND_EXPENSE
 
 @Composable
 fun ActivityScreen(
@@ -19,7 +20,8 @@ fun ActivityScreen(
     onUpdate: (Expense) -> Unit,
     onDelete: (Expense) -> Unit
 ) {
-    val total = expenses.sumOf { it.amount }
+    // Credits and card repayments appear in the history but are not spending.
+    val spent = expenses.filter { it.kind == KIND_EXPENSE }.sumOf { it.amount }
     Column(
         Modifier
             .fillMaxSize()
@@ -32,7 +34,7 @@ fun ActivityScreen(
             modifier = Modifier.padding(top = 16.dp, bottom = 2.dp)
         )
         Text(
-            "${expenses.size} recorded · ${Format.inr(total)} total",
+            "${expenses.size} recorded · ${Format.inr(spent)} spent",
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 12.dp)
