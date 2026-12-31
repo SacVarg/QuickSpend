@@ -97,7 +97,7 @@ class AccountLedgerTest {
             "Payment of Rs 5,000 towards HDFC Credit Card XX1234 failed. No amount debited.",
             time(10, 11, 0)
         )
-        assertEquals(KIND_FAILED_TRANSACTION, failed.type)
+        assertEquals(KIND_FAILED, failed.kind)
         val rows = listOf(purchase(5000), failed)
         val ledger = cardLedger(rows)
         assertEquals(0.0, ledger.repayments, 0.001)

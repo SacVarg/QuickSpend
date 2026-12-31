@@ -99,7 +99,7 @@ class ParserClassificationTest {
         )
         assertNotNull(tx)
         tx!!
-        assertEquals(KIND_FAILED_TRANSACTION, tx.type)
+        assertEquals(KIND_FAILED, tx.type)
         assertEquals("1234", tx.targetCardLast4)
         assertNull(BankSmsParser.parseIncome(tx.originalSms))
     }
