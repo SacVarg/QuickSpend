@@ -205,7 +205,12 @@ private fun AccountSummaryCard(summary: AccountSummary) {
 }
 
 @Composable
-private fun SummaryLine(label: String, value: Double, tone: androidx.compose.ui.graphics.Color, raw: Boolean = false) {
+private fun SummaryLine(
+    label: String,
+    value: Double,
+    tone: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface,
+    raw: Boolean = false
+) {
     val valueText = if (raw) value.toInt().toString() else Format.inr(value)
     Row(
         modifier = Modifier

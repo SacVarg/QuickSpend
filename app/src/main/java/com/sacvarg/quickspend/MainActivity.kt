@@ -352,12 +352,14 @@ fun QuickSpendApp() {
                             scope.launch {
                                 dao.restoreDuplicate(hidden.id)
                                 dao.addDuplicateEvent(
-                                    existingExpenseId = hidden.duplicateOfId,
-                                    incomingFingerprint = hidden.fingerprint
-                                        ?: "manual-restore-${hidden.id}",
-                                    reason = "restored by user",
-                                    smsBody = hidden.originalSms,
-                                    action = "RESTORED_BY_USER"
+                                    DuplicateEvent(
+                                        existingExpenseId = hidden.duplicateOfId,
+                                        incomingFingerprint = hidden.fingerprint
+                                            ?: "manual-restore-${hidden.id}",
+                                        reason = "restored by user",
+                                        smsBody = hidden.originalSms,
+                                        action = "RESTORED_BY_USER"
+                                    )
                                 )
                             }
                         }
