@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -49,9 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sacvarg.quickspend.ui.AccountsScreen
 import com.sacvarg.quickspend.ui.ActivityScreen
@@ -247,33 +246,46 @@ fun QuickSpendApp() {
                     title = {
                         Text(
                             if (page == Page.HOME) "QuickSpend" else page.label,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp
+                            style = MaterialTheme.typography.titleLarge
                         )
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background
+                        containerColor = MaterialTheme.colorScheme.background,
+                        scrolledContainerColor = MaterialTheme.colorScheme.background
                     )
                 )
             },
             bottomBar = {
-                NavigationBar {
-                    Page.entries.forEach { destination ->
-                        NavigationBarItem(
-                            selected = page == destination,
-                            onClick = { pageName = destination.name },
-                            icon = {
-                                Icon(
-                                    imageVector = if (page == destination) {
-                                        destination.selectedIcon
-                                    } else {
-                                        destination.icon
-                                    },
-                                    contentDescription = destination.label
-                                )
-                            },
-                            label = { Text(destination.label) }
-                        )
+                Column {
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                    )
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 0.dp
+                    ) {
+                        Page.entries.forEach { destination ->
+                            NavigationBarItem(
+                                selected = page == destination,
+                                onClick = { pageName = destination.name },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (page == destination) {
+                                            destination.selectedIcon
+                                        } else {
+                                            destination.icon
+                                        },
+                                        contentDescription = destination.label
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        destination.label,
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                }
+                            )
+                        }
                     }
                 }
             },
@@ -283,8 +295,14 @@ fun QuickSpendApp() {
                         onClick = { showAddDialog = true },
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        shape = MaterialTheme.shapes.large,
                         icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                        text = { Text("Add expense") }
+                        text = {
+                            Text(
+                                "Add expense",
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
                     )
                 }
             }
@@ -432,9 +450,12 @@ fun QuickSpendApp() {
         pendingRestoreUri?.let { uri ->
             AlertDialog(
                 onDismissRequest = { pendingRestoreUri = null },
-                title = { Text("Restore backup?") },
+                title = { Text("Restore backup?", style = MaterialTheme.typography.titleLarge) },
                 text = {
-                    Text("Restoring replaces all current transactions, accounts, budgets and duplicate records with the selected backup.")
+                    Text(
+                        "Restoring replaces all current transactions, accounts, budgets and duplicate records with the selected backup.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                 },
                 confirmButton = {
                     TextButton(

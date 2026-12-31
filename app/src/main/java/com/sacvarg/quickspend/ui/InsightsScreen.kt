@@ -64,7 +64,7 @@ fun InsightsScreen(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = SpendSpacing.lg)
     ) {
         MonthSelector(selected = summary.month, onSelect = onSelectMonth)
         InsightsOverview(summary)
@@ -77,10 +77,10 @@ fun InsightsScreen(
         } else {
             Text(
                 "By category · ${Format.monthLabel(summary.month)}",
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 18.dp)
+                modifier = Modifier.padding(top = SpendSpacing.xl)
             )
             categories.forEachIndexed { index, item ->
                 CategoryInsightRow(
@@ -90,11 +90,14 @@ fun InsightsScreen(
                 )
             }
 
-            HorizontalDivider(Modifier.padding(vertical = 20.dp))
+            HorizontalDivider(
+                Modifier.padding(vertical = SpendSpacing.xl),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+            )
 
             Text(
                 "By account · ${Format.monthLabel(summary.month)}",
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -103,7 +106,7 @@ fun InsightsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 12.dp),
+                        .padding(top = SpendSpacing.md),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -121,19 +124,19 @@ fun InsightsScreen(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)
                         )
-                        Spacer(Modifier.width(8.dp))
-                        Text(name)
+                        Spacer(Modifier.width(SpendSpacing.sm))
+                        Text(name, style = MaterialTheme.typography.bodyLarge)
                     }
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(SpendSpacing.md))
                     Text(
                         Format.inr(value),
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary
+                        style = MaterialTheme.typography.titleSmall.tabular(),
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(SpendSpacing.xxl))
         }
     }
 }
@@ -143,30 +146,29 @@ private fun InsightsOverview(summary: CycleSummary) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 10.dp),
-        shape = RoundedCornerShape(20.dp),
+            .padding(top = SpendSpacing.sm),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(SpendSpacing.lg)) {
             Text(
                 "Net spending",
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
                 Format.inr(summary.netSpent),
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold
+                style = MaterialTheme.typography.headlineMedium.tabular()
             )
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(SpendSpacing.lg))
             Text(
                 "Bank vs credit card",
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(SpendSpacing.sm))
             val chartTotal = summary.bankSpend + summary.cardSpend
             Box(
                 Modifier
@@ -196,10 +198,10 @@ private fun InsightsOverview(summary: CycleSummary) {
                     }
                 }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(SpendSpacing.md))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(SpendSpacing.md)
             ) {
                 BankMetric(
                     label = "Bank spending",
@@ -214,7 +216,10 @@ private fun InsightsOverview(summary: CycleSummary) {
                     modifier = Modifier.weight(1f)
                 )
             }
-            HorizontalDivider(Modifier.padding(vertical = 12.dp))
+            HorizontalDivider(
+                Modifier.padding(vertical = SpendSpacing.md),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+            )
             SummaryLine(
                 label = "Salary received",
                 value = Format.inr(summary.salaryIncome),
@@ -246,18 +251,17 @@ private fun BankMetric(
                     .clip(CircleShape)
                     .background(indicator)
             )
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(SpendSpacing.xs + SpendSpacing.xxs))
             Text(
                 label,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         Text(
             Format.inr(value),
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(top = 2.dp)
+            style = MaterialTheme.typography.titleSmall.tabular(),
+            modifier = Modifier.padding(top = SpendSpacing.xxs)
         )
     }
 }
@@ -271,11 +275,23 @@ private fun SummaryLine(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
+            .padding(vertical = SpendSpacing.xs),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = tone)
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(Modifier.width(SpendSpacing.sm))
+        Text(
+            value,
+            style = MaterialTheme.typography.bodyMedium.tabular(),
+            fontWeight = FontWeight.SemiBold,
+            color = tone
+        )
     }
 }
 
@@ -286,10 +302,11 @@ private fun CategoryInsightRow(
     isTop: Boolean
 ) {
     val share = if (total > 0.0) item.total / total else 0.0
+    val tint = categoryTint(item.name)
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(top = 14.dp)
+            .padding(top = SpendSpacing.md)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -298,10 +315,10 @@ private fun CategoryInsightRow(
             Icon(
                 imageVector = categoryIcon(item.name),
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = tint,
                 modifier = Modifier.size(18.dp)
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(SpendSpacing.sm))
             Column(Modifier.weight(1f)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -311,14 +328,18 @@ private fun CategoryInsightRow(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             item.name,
-                            fontSize = 14.sp,
-                            fontWeight = if (isTop) FontWeight.Bold else FontWeight.SemiBold
+                            style = if (isTop) {
+                                MaterialTheme.typography.titleSmall
+                            } else {
+                                MaterialTheme.typography.bodyLarge
+                            },
+                            fontWeight = if (isTop) FontWeight.Bold else FontWeight.Medium
                         )
                         if (isTop) {
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(SpendSpacing.xs + SpendSpacing.xxs))
                             Text(
                                 "TOP",
-                                fontSize = 10.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.secondary,
                                 letterSpacing = 0.6.sp
@@ -327,26 +348,22 @@ private fun CategoryInsightRow(
                     }
                     Text(
                         "${Format.inr(item.total)} · ${(share * 100).roundToInt()}%",
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelMedium.tabular(),
                         fontWeight = if (isTop) FontWeight.SemiBold else FontWeight.Normal,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 Text(
                     "${item.count} transaction" + if (item.count != 1) "s" else "",
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
         MeterBar(
             fraction = share.toFloat(),
-            color = if (isTop) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
-            },
-            modifier = Modifier.padding(top = 8.dp)
+            color = if (isTop) tint else tint.copy(alpha = 0.65f),
+            modifier = Modifier.padding(top = SpendSpacing.sm)
         )
     }
 }

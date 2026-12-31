@@ -39,8 +39,6 @@ import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -113,7 +111,7 @@ fun TransactionList(
         LazyColumn(
             modifier = modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = SpendSpacing.lg),
             contentPadding = PaddingValues(bottom = 88.dp)
         ) {
             if (header != null) {
@@ -125,8 +123,8 @@ fun TransactionList(
                 itemsIndexed(expenses, key = { _, expense -> expense.id }) { index, expense ->
                     if (index > 0) {
                         HorizontalDivider(
-                            modifier = Modifier.padding(start = 54.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                            modifier = Modifier.padding(start = 52.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
                         )
                     }
                     TransactionRow(
@@ -186,14 +184,14 @@ private fun TransactionRow(
         isCredit -> MaterialTheme.colorScheme.secondary
         kind == KIND_CARD_REPAYMENT || kind == KIND_TRANSFER ->
             MaterialTheme.colorScheme.onSurfaceVariant
-        else -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurface
     }
     val accountLabel = AccountLabels.display(expense)
     val typeLabel = kindLabel(kind)
     val rowTint = when (kind) {
         KIND_FAILED -> MaterialTheme.colorScheme.error
         KIND_REFUND, KIND_REVERSAL, KIND_INCOME, KIND_SALARY -> MaterialTheme.colorScheme.secondary
-        KIND_CARD_REPAYMENT, KIND_TRANSFER -> MaterialTheme.colorScheme.primary
+        KIND_CARD_REPAYMENT, KIND_TRANSFER -> MaterialTheme.colorScheme.tertiary
         else -> categoryTint(expense.category)
     }
     val rowIcon = when (kind) {
@@ -218,17 +216,17 @@ private fun TransactionRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(MaterialTheme.shapes.small)
             .clickable(role = Role.Button, onClick = onClick)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 12.dp),
+                .padding(horizontal = SpendSpacing.xs, vertical = SpendSpacing.md),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
-                color = rowTint.copy(alpha = 0.15f),
+                color = rowTint.copy(alpha = 0.14f),
                 shape = CircleShape
             ) {
                 Icon(
@@ -240,40 +238,41 @@ private fun TransactionRow(
                         .size(20.dp)
                 )
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(SpendSpacing.md))
             Column(Modifier.weight(1f)) {
                 Text(
                     expense.merchant,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     meta,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     "${Format.dateTime(expense.date)} · $typeLabel",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.9f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(SpendSpacing.sm))
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     sign + Format.inr(expense.amount),
+                    style = MaterialTheme.typography.titleSmall.tabular(),
                     fontWeight = FontWeight.Bold,
                     color = amountColor
                 )
                 if (unmatchedRepayment) {
                     Text(
                         "Unmatched",
-                        fontSize = 10.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.error
                     )
@@ -286,7 +285,7 @@ private fun TransactionRow(
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
                     .clickable { expanded = !expanded }
-                    .padding(start = 54.dp, end = 4.dp),
+                    .padding(start = 52.dp, end = SpendSpacing.xs),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -295,7 +294,7 @@ private fun TransactionRow(
                         !expense.originalSms.isNullOrBlank() -> "View original SMS"
                         else -> "View details"
                     },
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier.weight(1f)
@@ -310,27 +309,27 @@ private fun TransactionRow(
             if (expanded) {
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 54.dp, end = 4.dp, bottom = 12.dp)
+                        .padding(start = 52.dp, end = SpendSpacing.xs, bottom = SpendSpacing.md)
                 ) {
                     Column(
-                        modifier = Modifier.padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        modifier = Modifier.padding(SpendSpacing.md),
+                        verticalArrangement = Arrangement.spacedBy(SpendSpacing.xs)
                     ) {
                         detailLines.forEach { line ->
                             Text(
                                 line,
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         expense.originalSms?.takeIf { it.isNotBlank() }?.let { sms ->
-                            if (detailLines.isNotEmpty()) Spacer(Modifier.height(4.dp))
+                            if (detailLines.isNotEmpty()) Spacer(Modifier.height(SpendSpacing.xs))
                             Text(
                                 sms,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -363,12 +362,12 @@ fun StatusBanner(
         modifier = modifier
             .fillMaxWidth()
             .semantics { liveRegion = LiveRegionMode.Polite },
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.small,
         color = container,
         contentColor = content
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = SpendSpacing.md, vertical = SpendSpacing.sm),
             verticalAlignment = Alignment.Top
         ) {
             Icon(
@@ -378,11 +377,17 @@ fun StatusBanner(
                     .padding(top = 1.dp)
                     .size(18.dp)
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(SpendSpacing.sm))
             Column(Modifier.weight(1f)) {
-                Text(message, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Text(
+                    message,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium
+                )
                 if (actionLabel != null && onAction != null) {
-                    TextButton(onClick = onAction) { Text(actionLabel) }
+                    TextButton(onClick = onAction) {
+                        Text(actionLabel, style = MaterialTheme.typography.labelLarge)
+                    }
                 }
             }
         }
@@ -394,21 +399,26 @@ fun EmptyState(title: String, subtitle: String) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(48.dp),
+            .padding(SpendSpacing.xxxl),
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(
                 Icons.Filled.Savings,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
                 modifier = Modifier.size(44.dp)
             )
-            Spacer(Modifier.height(10.dp))
-            Text(title, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(SpendSpacing.md))
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(SpendSpacing.xs))
             Text(
                 subtitle,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -425,7 +435,7 @@ fun MonthSelector(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 8.dp),
+            .padding(top = SpendSpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -434,8 +444,7 @@ fun MonthSelector(
         }
         Text(
             Format.monthLabel(selected),
-            fontWeight = FontWeight.Bold,
-            fontSize = 17.sp
+            style = MaterialTheme.typography.titleMedium
         )
         IconButton(onClick = { onSelect(selected.plusMonths(1)) }) {
             Icon(Icons.Filled.ChevronRight, contentDescription = "Next month")
@@ -477,14 +486,14 @@ fun CategoryChips(
 ) {
     FlowRow(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(SpendSpacing.sm),
+        verticalArrangement = Arrangement.spacedBy(SpendSpacing.sm)
     ) {
         CATEGORIES.forEach { category ->
             FilterChip(
                 selected = category == selected,
                 onClick = { onSelect(category) },
-                label = { Text(category) }
+                label = { Text(category, style = MaterialTheme.typography.labelMedium) }
             )
         }
     }
@@ -512,6 +521,7 @@ fun AccountDropdown(
             readOnly = true,
             label = { Text(label) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            shape = MaterialTheme.shapes.small,
             modifier = Modifier
                 .menuAnchor()
                 .fillMaxWidth()
@@ -542,11 +552,15 @@ fun categoryIcon(category: String): ImageVector = when (category) {
     else -> Icons.Filled.Receipt
 }
 
-private fun categoryTint(category: String): Color = when (category) {
-    "Food" -> Color(0xFFE85C3A)
-    "Transport" -> Color(0xFF3D7DC8)
-    "Shopping" -> Color(0xFF8A67C7)
-    "Bills" -> Color(0xFFC9922E)
-    "Health" -> Color(0xFFD2566B)
-    else -> Color(0xFF53876B)
+@Composable
+fun categoryTint(category: String): Color {
+    val colors = MaterialTheme.spendColors
+    return when (category) {
+        "Food" -> colors.categoryFood
+        "Transport" -> colors.categoryTransport
+        "Shopping" -> colors.categoryShopping
+        "Bills" -> colors.categoryBills
+        "Health" -> colors.categoryHealth
+        else -> colors.categoryOther
+    }
 }

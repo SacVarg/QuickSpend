@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
@@ -51,7 +50,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.sacvarg.quickspend.Account
 import com.sacvarg.quickspend.AccountLabels
@@ -118,25 +116,24 @@ fun AccountsScreen(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = SpendSpacing.lg)
     ) {
         Text(
             "Accounts & cards",
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(top = 8.dp)
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(top = SpendSpacing.sm)
         )
 
         if (bankFilterLabels.isEmpty() && cardFilterLabels.isEmpty()) {
             Text(
                 "No accounts or cards detected yet. Add an expense or import bank SMS to see them here.",
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp)
+                modifier = Modifier.padding(top = SpendSpacing.sm)
             )
         } else {
             if (bankFilterLabels.isNotEmpty()) {
-                SectionLabel("Bank accounts", top = 12.dp)
+                SectionLabel("Bank accounts", top = SpendSpacing.md)
                 bankFilterLabels.forEach { filter ->
                     AccountIdentityRow(
                         label = filter,
@@ -148,7 +145,7 @@ fun AccountsScreen(
                 }
             }
             if (cardFilterLabels.isNotEmpty()) {
-                SectionLabel("Credit cards", top = 8.dp)
+                SectionLabel("Credit cards", top = SpendSpacing.sm)
                 cardFilterLabels.forEach { filter ->
                     AccountIdentityRow(
                         label = filter,
@@ -164,13 +161,13 @@ fun AccountsScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 16.dp),
+                .padding(top = SpendSpacing.lg),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 "Custom account labels",
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -181,12 +178,12 @@ fun AccountsScreen(
         if (accounts.isEmpty() && !showAddAccount) {
             Text(
                 "No custom account labels yet. You can still add one for manual entries.",
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         if (accounts.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(SpendSpacing.sm)) {
                 accounts.forEach { account ->
                     AccountCard(account)
                 }
@@ -196,38 +193,39 @@ fun AccountsScreen(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 10.dp),
-                shape = RoundedCornerShape(16.dp),
+                    .padding(top = SpendSpacing.md),
+                shape = MaterialTheme.shapes.medium,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.padding(SpendSpacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(SpendSpacing.sm)
                 ) {
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
                         label = { Text("Account name") },
                         singleLine = true,
+                        shape = MaterialTheme.shapes.small,
                         modifier = Modifier.fillMaxWidth()
                     )
                     Text(
                         "Type",
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(SpendSpacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(SpendSpacing.sm)
                     ) {
                         ACCOUNT_TYPES.forEach { option ->
                             FilterChip(
                                 selected = option == type,
                                 onClick = { type = option },
-                                label = { Text(option) }
+                                label = { Text(option, style = MaterialTheme.typography.labelMedium) }
                             )
                         }
                     }
@@ -241,56 +239,66 @@ fun AccountsScreen(
                             }
                         },
                         enabled = name.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth()
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
                     ) { Text("Add account") }
                 }
             }
         }
 
-        HorizontalDivider(Modifier.padding(vertical = 24.dp))
+        HorizontalDivider(
+            Modifier.padding(vertical = SpendSpacing.xxl),
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+        )
 
-        Text("SMS detection", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text("SMS detection", style = MaterialTheme.typography.titleMedium)
         Text(
             if (smsGranted) {
                 "New-alert detection is enabled. Incoming debits, credits and salary are parsed on-device. Bank formats vary, so review imported entries."
             } else {
                 "Grant SMS permission to auto-import alerts. Messages are processed on your device and never uploaded."
             },
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 6.dp)
+            modifier = Modifier.padding(top = SpendSpacing.xs + SpendSpacing.xxs)
         )
         if (!smsGranted) {
             Button(
                 onClick = {
                     smsPermissionLauncher.launch(arrayOf(Manifest.permission.RECEIVE_SMS))
                 },
+                shape = MaterialTheme.shapes.small,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 12.dp)
+                    .padding(top = SpendSpacing.md)
+                    .height(48.dp)
             ) { Text("Enable new SMS detection") }
         }
         Text(
             "Import month",
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 14.dp)
+            modifier = Modifier.padding(top = SpendSpacing.lg)
         )
         MonthSelector(selected = selectedMonth, onSelect = onSelectMonth)
         OutlinedButton(
             onClick = onImportSms,
             enabled = !smsImporting,
+            shape = MaterialTheme.shapes.small,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 6.dp)
+                .padding(top = SpendSpacing.xs + SpendSpacing.xxs)
+                .height(48.dp)
         ) {
             if (smsImporting) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(16.dp),
                     strokeWidth = 2.dp
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(SpendSpacing.sm))
                 Text("Importing…")
             } else {
                 Text("Import SMS for ${Format.monthLabel(selectedMonth)}")
@@ -298,59 +306,68 @@ fun AccountsScreen(
         }
         Text(
             "Imports bank alerts from your inbox that fall inside the selected salary cycle. Reading the inbox requires an additional permission.",
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp)
+            modifier = Modifier.padding(top = SpendSpacing.sm)
         )
         smsStatus?.let { message ->
             StatusBanner(
                 message = message,
                 isError = smsStatusFailed,
-                modifier = Modifier.padding(top = 8.dp),
+                modifier = Modifier.padding(top = SpendSpacing.sm),
                 actionLabel = if (!smsStatusFailed) "Review transactions" else null,
                 onAction = if (!smsStatusFailed) onReviewSms else null
             )
         }
 
-        HorizontalDivider(Modifier.padding(vertical = 24.dp))
+        HorizontalDivider(
+            Modifier.padding(vertical = SpendSpacing.xxl),
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+        )
 
-        Text("Backup & restore", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text("Backup & restore", style = MaterialTheme.typography.titleMedium)
         Text(
             "Export transactions, accounts and budgets to a JSON file, or restore from a previous QuickSpend backup. Restoring replaces current data.",
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 6.dp)
+            modifier = Modifier.padding(top = SpendSpacing.xs + SpendSpacing.xxs)
         )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(top = SpendSpacing.md),
+            horizontalArrangement = Arrangement.spacedBy(SpendSpacing.sm)
         ) {
             OutlinedButton(
                 onClick = onExportBackup,
                 enabled = !backupBusy,
-                modifier = Modifier.weight(1f)
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
             ) { Text("Export backup") }
             OutlinedButton(
                 onClick = onRestoreBackup,
                 enabled = !backupBusy,
-                modifier = Modifier.weight(1f)
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
             ) { Text("Restore backup") }
         }
         if (backupBusy) {
             Row(
-                modifier = Modifier.padding(top = 8.dp),
+                modifier = Modifier.padding(top = SpendSpacing.sm),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(16.dp),
                     strokeWidth = 2.dp
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(SpendSpacing.sm))
                 Text(
                     "Working…",
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -359,18 +376,21 @@ fun AccountsScreen(
             StatusBanner(
                 message = message,
                 isError = backupFailed,
-                modifier = Modifier.padding(top = 8.dp)
+                modifier = Modifier.padding(top = SpendSpacing.sm)
             )
         }
 
-        HorizontalDivider(Modifier.padding(vertical = 24.dp))
+        HorizontalDivider(
+            Modifier.padding(vertical = SpendSpacing.xxl),
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+        )
 
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Duplicate check", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text("Duplicate check", style = MaterialTheme.typography.titleMedium)
             TextButton(onClick = { showDuplicateCheck = !showDuplicateCheck }) {
                 Text(
                     when {
@@ -383,17 +403,17 @@ fun AccountsScreen(
         }
         Text(
             "Suspected duplicates are never deleted automatically. Hiding a duplicate excludes it from totals while preserving both records; you can restore it at any time.",
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 6.dp)
+            modifier = Modifier.padding(top = SpendSpacing.xs + SpendSpacing.xxs)
         )
         if (showDuplicateCheck) {
             if (duplicateCandidates.isEmpty()) {
                 Text(
                     "No suspected duplicates found among active transactions.",
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp)
+                    modifier = Modifier.padding(top = SpendSpacing.sm)
                 )
             } else {
                 duplicateCandidates.forEach { candidate ->
@@ -403,38 +423,41 @@ fun AccountsScreen(
             if (hiddenDuplicates.isNotEmpty()) {
                 Text(
                     "Hidden duplicates (recoverable)",
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 14.dp)
+                    modifier = Modifier.padding(top = SpendSpacing.lg)
                 )
                 hiddenDuplicates.forEach { hidden ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 6.dp),
+                            .padding(top = SpendSpacing.sm),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(
                                 "${hidden.merchant} · ${Format.inr(hidden.amount)}",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold
+                                style = MaterialTheme.typography.titleSmall.tabular()
                             )
                             Text(
                                 "${Format.dateTime(hidden.date)} · ${AccountLabels.display(hidden)}",
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        OutlinedButton(onClick = { onRestoreDuplicate(hidden) }) { Text("Restore") }
+                        Spacer(Modifier.width(SpendSpacing.sm))
+                        OutlinedButton(
+                            onClick = { onRestoreDuplicate(hidden) },
+                            shape = MaterialTheme.shapes.small
+                        ) { Text("Restore") }
                     }
                 }
             }
             if (duplicateEvents.isNotEmpty()) {
                 TextButton(
                     onClick = { showAuditLog = !showAuditLog },
-                    modifier = Modifier.padding(top = 8.dp)
+                    modifier = Modifier.padding(top = SpendSpacing.sm)
                 ) {
                     Text(
                         if (showAuditLog) {
@@ -449,16 +472,16 @@ fun AccountsScreen(
                         Text(
                             "${Format.dateTime(event.createdAt)} · ${event.action} · ${event.reason}" +
                                 (event.smsBody?.let { " · ${it.take(70)}" } ?: ""),
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 4.dp)
+                            modifier = Modifier.padding(top = SpendSpacing.xs)
                         )
                     }
                 }
             }
         }
 
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(SpendSpacing.xxxl))
     }
 }
 
@@ -466,10 +489,10 @@ fun AccountsScreen(
 private fun SectionLabel(text: String, top: androidx.compose.ui.unit.Dp) {
     Text(
         text,
-        fontSize = 13.sp,
+        style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = top, bottom = 4.dp)
+        modifier = Modifier.padding(top = top, bottom = SpendSpacing.xs)
     )
 }
 
@@ -493,17 +516,17 @@ private fun AccountIdentityRow(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(bottom = 8.dp)
+            .padding(bottom = SpendSpacing.sm)
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(SpendSpacing.md + SpendSpacing.xxs),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
@@ -527,19 +550,20 @@ private fun AccountIdentityRow(
                         .size(20.dp)
                 )
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(SpendSpacing.md))
             Column(Modifier.weight(1f)) {
-                Text(label, fontWeight = FontWeight.SemiBold)
+                Text(label, style = MaterialTheme.typography.titleSmall)
                 Text(
                     subtitle,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall.tabular(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Icon(
                 Icons.Filled.ChevronRight,
                 contentDescription = "Open $label",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
             )
         }
     }
@@ -553,49 +577,50 @@ private fun DuplicateCandidateCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 10.dp),
-        shape = RoundedCornerShape(16.dp),
+            .padding(top = SpendSpacing.md),
+        shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Column(Modifier.padding(12.dp)) {
+        Column(Modifier.padding(SpendSpacing.md)) {
             Text(
                 "Keep original",
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.secondary
             )
             Text(
                 "${candidate.original.merchant} · ${Format.inr(candidate.original.amount)} · ${Format.dateTime(candidate.original.date)}",
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.bodyMedium.tabular(),
                 fontWeight = FontWeight.SemiBold
             )
             Text(
                 "${AccountLabels.display(candidate.original)} · ${candidate.original.category}",
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(SpendSpacing.sm))
             Text(
                 "Suspected duplicate",
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.error
             )
             Text(
                 "${candidate.duplicate.merchant} · ${Format.inr(candidate.duplicate.amount)} · ${Format.dateTime(candidate.duplicate.date)}",
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.bodyMedium.tabular(),
                 fontWeight = FontWeight.SemiBold
             )
             Text(
                 "${AccountLabels.display(candidate.duplicate)} · ${friendlyDuplicateReason(candidate.reason)}",
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             OutlinedButton(
                 onClick = { onMarkDuplicate(candidate) },
-                modifier = Modifier.padding(top = 8.dp)
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier.padding(top = SpendSpacing.sm)
             ) { Text("Hide duplicate") }
         }
     }
@@ -606,15 +631,15 @@ private fun AccountCard(account: Account) {
     val isCard = account.type.contains("credit", ignoreCase = true)
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(SpendSpacing.md + SpendSpacing.xxs),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
@@ -630,12 +655,12 @@ private fun AccountCard(account: Account) {
                         .size(20.dp)
                 )
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(SpendSpacing.md))
             Column {
-                Text(account.name, fontWeight = FontWeight.SemiBold)
+                Text(account.name, style = MaterialTheme.typography.titleSmall)
                 Text(
                     account.type,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

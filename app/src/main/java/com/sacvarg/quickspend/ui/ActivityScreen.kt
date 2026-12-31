@@ -10,8 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.CreditCard
@@ -29,9 +29,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.sacvarg.quickspend.AccountLabels
 import com.sacvarg.quickspend.AccountLedger
 import com.sacvarg.quickspend.AccountSummary
@@ -75,13 +75,13 @@ fun ActivityScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
-                        .padding(top = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(top = SpendSpacing.sm),
+                    horizontalArrangement = Arrangement.spacedBy(SpendSpacing.sm)
                 ) {
                     FilterChip(
                         selected = activeFilter == null,
                         onClick = { onSelectFilter(null) },
-                        label = { Text("All Transactions") }
+                        label = { Text("All Transactions", style = MaterialTheme.typography.labelMedium) }
                     )
                     filters.forEach { filter ->
                         val isCard = AccountLabels.isCreditCard(filter, null) ||
@@ -89,7 +89,7 @@ fun ActivityScreen(
                         FilterChip(
                             selected = activeFilter == filter,
                             onClick = { onSelectFilter(filter) },
-                            label = { Text(filter) },
+                            label = { Text(filter, style = MaterialTheme.typography.labelMedium) },
                             leadingIcon = {
                                 Icon(
                                     imageVector = if (isCard) {
@@ -104,7 +104,7 @@ fun ActivityScreen(
                         )
                     }
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(SpendSpacing.md))
                 AccountSummaryCard(summary = summary)
             }
         },
@@ -124,24 +124,23 @@ private fun AccountSummaryCard(summary: AccountSummary) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(bottom = 6.dp),
-        shape = RoundedCornerShape(20.dp),
+            .padding(bottom = SpendSpacing.xs),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(SpendSpacing.lg)) {
             val card = summary.card
             if (card != null) {
                 Text(
                     "Outstanding (recorded)",
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
                     Format.inr(card.outstanding),
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.headlineSmall.tabular(),
                     color = if (card.fullyPaid) {
                         MaterialTheme.colorScheme.secondary
                     } else {
@@ -160,12 +159,12 @@ private fun AccountSummaryCard(summary: AccountSummary) {
                             "No matched repayment recorded yet."
                         else -> "No card activity in this period."
                     },
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp)
+                    modifier = Modifier.padding(top = SpendSpacing.xs)
                 )
-                Spacer(Modifier.height(10.dp))
-                SummaryLine("Purchases", card.purchases, MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.height(SpendSpacing.md))
+                SummaryLine("Purchases", card.purchases, MaterialTheme.colorScheme.onSurface)
                 SummaryLine("Payments made", card.repayments)
                 if (card.refunds > 0.0) SummaryLine("Refunds / reversals", card.refunds)
                 card.reportedDue?.let { reported ->
@@ -178,17 +177,16 @@ private fun AccountSummaryCard(summary: AccountSummary) {
             } else {
                 Text(
                     "Net spending",
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
                     Format.inr(summary.netSpending),
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.headlineSmall.tabular(),
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Spacer(Modifier.height(8.dp))
-                SummaryLine("Total spending", summary.spending, MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.height(SpendSpacing.sm))
+                SummaryLine("Total spending", summary.spending, MaterialTheme.colorScheme.onSurface)
                 if (summary.refunds > 0.0) SummaryLine("Refunds / reversals", summary.refunds)
                 SummaryLine(
                     "Transactions",
@@ -213,20 +211,20 @@ private fun AccountSummaryCard(summary: AccountSummary) {
             if (summary.unmatchedRepayments > 0.0) {
                 Text(
                     "Unmatched card repayments: ${Format.inr(summary.unmatchedRepayments)} — edit the transaction to assign a card.",
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(top = 6.dp)
+                    modifier = Modifier.padding(top = SpendSpacing.sm)
                 )
             }
 
             if (summary.categories.isNotEmpty()) {
                 Text(
                     "Spending by category",
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 14.dp, bottom = 2.dp)
+                    modifier = Modifier.padding(top = SpendSpacing.lg, bottom = SpendSpacing.xxs)
                 )
                 val visibleCategories = if (showAllCategories) {
                     summary.categories
@@ -250,9 +248,9 @@ private fun AccountSummaryCard(summary: AccountSummary) {
             } else {
                 Text(
                     "No spending in this selection.",
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 10.dp)
+                    modifier = Modifier.padding(top = SpendSpacing.md)
                 )
             }
         }
@@ -263,7 +261,7 @@ private fun AccountSummaryCard(summary: AccountSummary) {
 private fun SummaryLine(
     label: String,
     value: Double,
-    tone: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface,
+    tone: Color = MaterialTheme.colorScheme.onSurface,
     raw: Boolean = false
 ) {
     val valueText = if (raw) value.toInt().toString() else Format.inr(value)
@@ -271,36 +269,66 @@ private fun SummaryLine(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 3.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(valueText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = tone)
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(Modifier.width(SpendSpacing.sm))
+        Text(
+            valueText,
+            style = MaterialTheme.typography.bodyMedium.tabular(),
+            fontWeight = FontWeight.SemiBold,
+            color = tone
+        )
     }
 }
 
 @Composable
 private fun CategorySpendingRow(category: CategorySpending) {
+    val tint = categoryTint(category.category)
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(top = 10.dp)
+            .padding(top = SpendSpacing.md)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(category.category, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = categoryIcon(category.category),
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(SpendSpacing.sm))
+                Text(
+                    category.category,
+                    style = MaterialTheme.typography.titleSmall
+                )
+            }
+            Spacer(Modifier.width(SpendSpacing.sm))
             Text(
                 "${Format.inr(category.total)} · ${(category.share * 100).roundToInt()}% · ${category.count} txn" +
                     if (category.count != 1) "s" else "",
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.labelMedium.tabular(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         MeterBar(
             fraction = category.share.toFloat(),
-            modifier = Modifier.padding(top = 6.dp)
+            color = tint,
+            modifier = Modifier.padding(top = SpendSpacing.sm)
         )
     }
 }

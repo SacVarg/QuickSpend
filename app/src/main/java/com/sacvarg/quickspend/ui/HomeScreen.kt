@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Warning
@@ -38,11 +37,6 @@ import com.sacvarg.quickspend.Expense
 import java.time.YearMonth
 import java.util.Locale
 
-private val HeroGradient =
-    Brush.linearGradient(listOf(Color(0xFF1B3A2C), Color(0xFF2E7D5B)))
-
-private val HeroWarning = Color(0xFFFFE0A3)
-
 @Composable
 fun HomeScreen(
     expenses: List<Expense>,
@@ -66,23 +60,28 @@ fun HomeScreen(
         header = {
             Column {
                 MonthSelector(selected = summary.month, onSelect = onSelectMonth)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(SpendSpacing.sm))
                 BudgetHeroCard(
                     summary = summary,
                     budget = budget,
                     onEditBudget = onEditBudget
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(SpendSpacing.md))
                 CycleSnapshot(summary = summary)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 20.dp, bottom = 6.dp),
+                        .padding(top = SpendSpacing.xl, bottom = SpendSpacing.xs),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Recent transactions", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    TextButton(onClick = onViewAll) { Text("See all") }
+                    Text(
+                        "Recent transactions",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    TextButton(onClick = onViewAll) {
+                        Text("See all", style = MaterialTheme.typography.labelLarge)
+                    }
                 }
             }
         },
@@ -101,93 +100,96 @@ private fun BudgetHeroCard(
     val overBy = (netSpent - budget).coerceAtLeast(0.0)
     val remaining = (budget - netSpent).coerceAtLeast(0.0)
     val isOverBudget = overBy > 0.0
+    val heroColors = MaterialTheme.spendColors
+    val heroGradient = Brush.linearGradient(listOf(heroColors.heroStart, heroColors.heroEnd))
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .background(HeroGradient, RoundedCornerShape(26.dp)),
-        shape = RoundedCornerShape(26.dp),
+            .background(heroGradient, MaterialTheme.shapes.extraLarge),
+        shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Column(Modifier.padding(22.dp)) {
+        Column(Modifier.padding(SpendSpacing.xxl)) {
             Text(
                 "SALARY CYCLE · ${Format.monthLabel(summary.month).uppercase(Locale.getDefault())}",
-                color = Color.White.copy(alpha = 0.78f),
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
+                color = heroColors.onHeroMuted,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.1.sp
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(SpendSpacing.sm))
             Text(
                 "Net spent",
-                color = Color.White.copy(alpha = 0.75f),
-                fontSize = 12.sp
+                style = MaterialTheme.typography.labelMedium,
+                color = heroColors.onHeroMuted
             )
             Text(
                 Format.inr(netSpent),
-                color = Color.White,
-                fontSize = 34.sp,
-                fontWeight = FontWeight.ExtraBold
+                style = MaterialTheme.typography.displaySmall.tabular(),
+                color = heroColors.onHero
             )
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(SpendSpacing.lg))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(MaterialTheme.shapes.small)
                     .clickable(role = Role.Button, onClick = onEditBudget),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Monthly budget", color = Color.White.copy(alpha = 0.8f))
+                Text(
+                    "Monthly budget",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = heroColors.onHeroMuted
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         Format.inr(budget),
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold
+                        style = MaterialTheme.typography.titleSmall.tabular(),
+                        color = heroColors.onHero
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(SpendSpacing.xs + SpendSpacing.xxs))
                     Icon(
                         Icons.Filled.Edit,
                         contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.8f),
+                        tint = heroColors.onHeroMuted,
                         modifier = Modifier.size(16.dp)
                     )
                 }
             }
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(SpendSpacing.xxs))
             MeterBar(
                 fraction = (netSpent / budget.coerceAtLeast(1.0)).toFloat(),
-                color = if (isOverBudget) HeroWarning else Mint,
-                trackColor = Color.White.copy(alpha = 0.25f),
-                modifier = Modifier.padding(top = 8.dp)
+                color = if (isOverBudget) heroColors.warning else heroColors.heroAccent,
+                trackColor = heroColors.onHero.copy(alpha = 0.22f),
+                modifier = Modifier.padding(top = SpendSpacing.sm)
             )
             if (isOverBudget) {
                 Row(
-                    modifier = Modifier.padding(top = 8.dp),
+                    modifier = Modifier.padding(top = SpendSpacing.sm),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         Icons.Filled.Warning,
                         contentDescription = null,
-                        tint = HeroWarning,
+                        tint = heroColors.warning,
                         modifier = Modifier.size(14.dp)
                     )
-                    Spacer(Modifier.width(5.dp))
+                    Spacer(Modifier.width(SpendSpacing.xs + SpendSpacing.xxs))
                     Text(
                         "Over budget by ${Format.inr(overBy)}",
-                        color = HeroWarning,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
+                        style = MaterialTheme.typography.labelLarge.tabular(),
+                        color = heroColors.warning
                     )
                 }
             } else {
                 Text(
                     "Remaining: ${Format.inr(remaining)}",
-                    color = Mint,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(top = 8.dp)
+                    style = MaterialTheme.typography.labelLarge.tabular(),
+                    color = heroColors.heroAccent,
+                    modifier = Modifier.padding(top = SpendSpacing.sm)
                 )
             }
         }
@@ -198,14 +200,14 @@ private fun BudgetHeroCard(
 private fun CycleSnapshot(summary: CycleSummary) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(SpendSpacing.lg)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(SpendSpacing.md)
             ) {
                 SnapshotMetric(
                     label = "Salary received",
@@ -220,10 +222,10 @@ private fun CycleSnapshot(summary: CycleSummary) {
                     alignEnd = true
                 )
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(SpendSpacing.md))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(SpendSpacing.md)
             ) {
                 SnapshotMetric(
                     label = "Bank spending",
@@ -238,7 +240,7 @@ private fun CycleSnapshot(summary: CycleSummary) {
                 )
             }
             if (summary.refunds > 0.0 || summary.repayments > 0.0) {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(SpendSpacing.md))
                 Text(
                     buildString {
                         if (summary.refunds > 0.0) append("Refunds ${Format.inr(summary.refunds)}")
@@ -247,15 +249,15 @@ private fun CycleSnapshot(summary: CycleSummary) {
                             append("Card repayments ${Format.inr(summary.repayments)} (excluded)")
                         }
                     },
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 12.sp
+                    style = MaterialTheme.typography.bodySmall.tabular(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(SpendSpacing.sm))
             Text(
                 "Salary expected: ${summary.expectedSalaryDate}",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 11.sp
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -275,14 +277,13 @@ private fun SnapshotMetric(
     ) {
         Text(
             label,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 11.sp
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
             Format.inr(value),
-            color = valueColor,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold
+            style = MaterialTheme.typography.titleSmall.tabular(),
+            color = valueColor
         )
     }
 }

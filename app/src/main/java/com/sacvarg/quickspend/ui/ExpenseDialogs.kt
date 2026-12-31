@@ -16,7 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -43,7 +43,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.sacvarg.quickspend.ACCOUNT_CREDIT_CARD
 import com.sacvarg.quickspend.ACCOUNT_CURRENT
 import com.sacvarg.quickspend.ACCOUNT_SAVINGS
@@ -81,7 +80,9 @@ fun AddExpenseDialog(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = MaterialTheme.shapes.extraLarge,
+        tonalElevation = 0.dp
     ) {
         Column(
             Modifier
@@ -93,11 +94,14 @@ fun AddExpenseDialog(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp)
-                    .padding(top = 4.dp)
+                    .padding(horizontal = SpendSpacing.xxl)
+                    .padding(top = SpendSpacing.xs)
             ) {
-                Text("Add expense", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(16.dp))
+                Text(
+                    "Add expense",
+                    style = MaterialTheme.typography.titleLarge
+                )
+                Spacer(Modifier.height(SpendSpacing.lg))
                 ExpenseFormFields(
                     amount = amount,
                     onAmountChange = {
@@ -122,8 +126,8 @@ fun AddExpenseDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
-                    .padding(top = 8.dp, bottom = 16.dp)
+                    .padding(horizontal = SpendSpacing.xxl)
+                    .padding(top = SpendSpacing.sm, bottom = SpendSpacing.lg)
             ) {
                 Button(
                     onClick = {
@@ -142,6 +146,7 @@ fun AddExpenseDialog(
                             onSave(value, merchant.trim(), category, account)
                         }
                     },
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp)
@@ -199,7 +204,9 @@ fun EditExpenseDialog(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = MaterialTheme.shapes.extraLarge,
+        tonalElevation = 0.dp
     ) {
         Column(
             Modifier
@@ -211,11 +218,14 @@ fun EditExpenseDialog(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp)
-                    .padding(top = 4.dp)
+                    .padding(horizontal = SpendSpacing.xxl)
+                    .padding(top = SpendSpacing.xs)
             ) {
-                Text("Edit transaction", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(16.dp))
+                Text(
+                    "Edit transaction",
+                    style = MaterialTheme.typography.titleLarge
+                )
+                Spacer(Modifier.height(SpendSpacing.lg))
                 ExpenseFormFields(
                     amount = amount,
                     onAmountChange = {
@@ -250,30 +260,33 @@ fun EditExpenseDialog(
                     }
                 )
                 if (onDeleteRequest != null) {
-                    HorizontalDivider(Modifier.padding(top = 20.dp))
+                    HorizontalDivider(
+                        Modifier.padding(top = SpendSpacing.xl),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+                    )
                     TextButton(
                         onClick = onDeleteRequest,
                         colors = ButtonDefaults.textButtonColors(
                             contentColor = MaterialTheme.colorScheme.error
                         ),
-                        modifier = Modifier.padding(top = 4.dp)
+                        modifier = Modifier.padding(top = SpendSpacing.xs)
                     ) {
                         Icon(
-                            Icons.Outlined.Delete,
+                            Icons.Filled.Delete,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(SpendSpacing.sm))
                         Text("Delete transaction")
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(SpendSpacing.sm))
             }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
-                    .padding(top = 8.dp, bottom = 16.dp)
+                    .padding(horizontal = SpendSpacing.xxl)
+                    .padding(top = SpendSpacing.sm, bottom = SpendSpacing.lg)
             ) {
                 Button(
                     onClick = {
@@ -318,6 +331,7 @@ fun EditExpenseDialog(
                             )
                         )
                     },
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp)
@@ -361,13 +375,13 @@ private fun ExpenseFormFields(
     }
     val amountErrorText = amountError
     val merchantErrorText = merchantError
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(SpendSpacing.md)) {
         OutlinedTextField(
             value = amount,
             onValueChange = onAmountChange,
             label = { Text("Amount") },
             prefix = { Text("₹") },
-            textStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
+            textStyle = MaterialTheme.typography.headlineMedium.tabular(),
             isError = amountErrorText != null,
             supportingText = if (amountErrorText != null) {
                 { Text(amountErrorText) }
@@ -379,6 +393,7 @@ private fun ExpenseFormFields(
                 imeAction = ImeAction.Next
             ),
             singleLine = true,
+            shape = MaterialTheme.shapes.small,
             modifier = amountModifier
         )
         OutlinedTextField(
@@ -392,11 +407,12 @@ private fun ExpenseFormFields(
                 null
             },
             singleLine = true,
+            shape = MaterialTheme.shapes.small,
             modifier = Modifier.fillMaxWidth()
         )
         Text(
             "Category",
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -410,13 +426,13 @@ private fun ExpenseFormFields(
         if (onTypeChange != null) {
             Text(
                 "Transaction type",
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(SpendSpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(SpendSpacing.sm)
             ) {
                 TRANSACTION_TYPES.forEach { option ->
                     FilterChip(
@@ -451,7 +467,7 @@ fun EditBudgetDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Monthly budget") },
+        title = { Text("Monthly budget", style = MaterialTheme.typography.titleLarge) },
         text = {
             OutlinedTextField(
                 value = value,
@@ -460,6 +476,7 @@ fun EditBudgetDialog(
                     error = ""
                 },
                 label = { Text("INR budget") },
+                prefix = { Text("₹") },
                 isError = error.isNotBlank(),
                 supportingText = if (error.isNotBlank()) {
                     { Text(error) }
@@ -468,6 +485,7 @@ fun EditBudgetDialog(
                 },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
+                shape = MaterialTheme.shapes.small,
                 modifier = Modifier.fillMaxWidth()
             )
         },
@@ -494,8 +512,13 @@ fun DeleteExpenseDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Delete transaction?") },
-        text = { Text("This permanently removes ${expense.merchant} from your transaction history.") },
+        title = { Text("Delete transaction?", style = MaterialTheme.typography.titleLarge) },
+        text = {
+            Text(
+                "This permanently removes ${expense.merchant} from your transaction history.",
+                style = MaterialTheme.typography.bodyMedium
+            )
+        },
         confirmButton = {
             TextButton(
                 onClick = onConfirm,
