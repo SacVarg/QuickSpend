@@ -78,7 +78,14 @@ class DeduplicationTest {
         val b = row(second, time(10, 15, 45))
         assertTrue("Fingerprints should differ for different wording", a.fingerprint != b.fingerprint)
         val match = DuplicateDetector.findDuplicate(b, listOf(a))
-        assertNotNull(match)
+        assertNotNull(
+            "a=(merchant=${a.merchant}, account=${a.account}, type=${a.kind}, card=${a.cardLast4}, " +
+                "acct4=${a.accountLast4}, ref=${a.reference}, bal=${a.balanceAfter}, sim=${a.normalizedSms}) " +
+                "b=(merchant=${b.merchant}, account=${b.account}, type=${b.kind}, card=${b.cardLast4}, " +
+                "acct4=${b.accountLast4}, ref=${b.reference}, bal=${b.balanceAfter}, sim=${b.normalizedSms}) " +
+                "textSim=${DuplicateDetector.textSimilarity(a.normalizedSms, b.normalizedSms)}",
+            match
+        )
         assertEquals(2L, match!!.existingId)
         assertTrue(match.reason.contains("near-duplicate"))
     }
