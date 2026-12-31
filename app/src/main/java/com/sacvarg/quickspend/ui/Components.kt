@@ -22,14 +22,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.CallReceived
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Savings
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.Card
@@ -169,6 +174,20 @@ private fun TransactionRow(
     }
     val accountLabel = AccountLabels.display(expense)
     val typeLabel = kindLabel(kind)
+    val rowTint = when (kind) {
+        KIND_FAILED -> MaterialTheme.colorScheme.error
+        KIND_REFUND, KIND_REVERSAL, KIND_INCOME, KIND_SALARY -> MaterialTheme.colorScheme.secondary
+        KIND_CARD_REPAYMENT, KIND_TRANSFER -> MaterialTheme.colorScheme.primary
+        else -> categoryTint(expense.category)
+    }
+    val rowIcon = when (kind) {
+        KIND_CARD_REPAYMENT -> Icons.Filled.CreditCard
+        KIND_TRANSFER -> Icons.Filled.SwapHoriz
+        KIND_REFUND, KIND_REVERSAL -> Icons.Filled.Replay
+        KIND_FAILED -> Icons.Filled.ErrorOutline
+        KIND_INCOME, KIND_SALARY -> Icons.Filled.CallReceived
+        else -> categoryIcon(expense.category)
+    }
     val meta = buildList {
         add(expense.category)
         add(accountLabel)
@@ -190,13 +209,13 @@ private fun TransactionRow(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    color = categoryTint(expense.category).copy(alpha = 0.15f),
+                    color = rowTint.copy(alpha = 0.15f),
                     shape = CircleShape
                 ) {
                     Icon(
-                        imageVector = categoryIcon(expense.category),
-                        contentDescription = expense.category,
-                        tint = categoryTint(expense.category),
+                        imageVector = rowIcon,
+                        contentDescription = typeLabel,
+                        tint = rowTint,
                         modifier = Modifier
                             .padding(9.dp)
                             .size(20.dp)

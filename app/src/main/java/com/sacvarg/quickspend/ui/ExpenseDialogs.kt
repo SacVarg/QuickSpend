@@ -26,6 +26,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sacvarg.quickspend.ACCOUNT_CREDIT_CARD
+import com.sacvarg.quickspend.ACCOUNT_CURRENT
+import com.sacvarg.quickspend.ACCOUNT_SAVINGS
 import com.sacvarg.quickspend.AccountLabels
 import com.sacvarg.quickspend.CATEGORIES
 import com.sacvarg.quickspend.CardIdentity
@@ -98,13 +101,24 @@ fun EditExpenseDialog(
     var amount by remember(expense.id) { mutableStateOf(expense.amount.toString()) }
     var merchant by remember(expense.id) { mutableStateOf(expense.merchant) }
     var category by remember(expense.id) { mutableStateOf(expense.category) }
-    var account by remember(expense.id) { mutableStateOf(expense.account) }
+    var account by remember(expense.id) {
+        mutableStateOf(
+            if (AccountLabels.isCreditCard(expense.account, expense.accountType)) {
+                AccountLabels.display(expense.account, expense.cardLast4)
+            } else {
+                expense.account
+            }
+        )
+    }
     var type by remember(expense.id) { mutableStateOf(normalizeKind(expense.kind)) }
     var targetAccount by remember(expense.id) { mutableStateOf(expense.targetAccount) }
     var targetCardLast4 by remember(expense.id) { mutableStateOf(expense.targetCardLast4) }
     var error by remember(expense.id) { mutableStateOf("") }
 
     val cardLabels = cardOptions.map { it.display }.distinct()
+    val accountChoices = remember(accountOptions, cardLabels) {
+        (accountOptions + cardLabels + listOf("Savings Account", "Unknown Account")).distinct()
+    }
     val targetDisplay = cardOptions.firstOrNull { option ->
         option.account.equals(targetAccount, ignoreCase = true) &&
             (targetCardLast4 == null || option.cardLast4 == targetCardLast4)
@@ -131,7 +145,7 @@ fun EditExpenseDialog(
                 onCategoryChange = { category = it },
                 account = account,
                 onAccountChange = { account = it },
-                accountOptions = accountOptions,
+                accountOptions = accountChoices,
                 error = error,
                 type = type,
                 onTypeChange = { type = it },
@@ -153,6 +167,19 @@ fun EditExpenseDialog(
             TextButton(onClick = {
                 val value = amount.toDoubleOrNull()
                 val isRepayment = type == KIND_CARD_REPAYMENT
+                val matchedCard = cardOptions.firstOrNull { it.display == account }
+                    ?: cardOptions.firstOrNull { it.account.equals(account, ignoreCase = true) }
+                val newAccount = matchedCard?.account ?: account
+                val newCardLast4 = matchedCard?.cardLast4
+                    ?: if (AccountLabels.isCreditCard(newAccount, null)) expense.cardLast4 else null
+                val newAccountType = when {
+                    matchedCard != null || AccountLabels.isCreditCard(newAccount, null) ->
+                        ACCOUNT_CREDIT_CARD
+                    newAccount.contains("current", ignoreCase = true) -> ACCOUNT_CURRENT
+                    newAccount.contains("savings", ignoreCase = true) ||
+                        newAccount.contains("bank", ignoreCase = true) -> ACCOUNT_SAVINGS
+                    else -> expense.accountType
+                }
                 when {
                     value == null || value <= 0.0 -> error = "Enter a valid amount greater than zero"
                     merchant.isBlank() -> error = "Enter a merchant or note"
@@ -161,7 +188,9 @@ fun EditExpenseDialog(
                             amount = value,
                             merchant = merchant.trim(),
                             category = category,
-                            account = account,
+                            account = newAccount,
+                            accountType = newAccountType,
+                            cardLast4 = newCardLast4,
                             kind = type,
                             targetAccount = if (isRepayment) targetAccount else null,
                             targetCardLast4 = if (isRepayment) targetCardLast4 else null,
