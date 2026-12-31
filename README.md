@@ -3,17 +3,19 @@
 QuickSpend is an offline-first Android expense tracker for INR users. It is built with Kotlin, Jetpack Compose and Room. No sign-in or network connection is required.
 
 ## Features currently implemented
+- Modern Material 3 UI with light and dark themes, category chips and account dropdowns
 - Manual expense entry with amount, merchant, category and account label
+- Tap-to-edit transactions with a delete confirmation step
 - Local transaction persistence with Room
 - Monthly spend dashboard and persistent monthly budgets
 - Transaction history with SMS-origin labeling
-- Spending summaries by category and by account
+- Month-to-date spending summaries by category and by account
 - Multiple user-created account labels, including savings and credit-card accounts
 - Optional incoming bank debit SMS detection using an on-device parser for common Indian transaction-alert patterns
 - Automatic expense categorization for food, transport, shopping, bills and health, with an Other fallback
 - Best-effort source-account detection for credit cards versus savings/bank accounts; imported SMS dates are retained
 - Database-enforced unique SMS fingerprints to prevent duplicate imports, including concurrent receiver deliveries
-- JSON backup and restore for transactions, account labels and monthly budgets
+- JSON backup and restore for transactions, account labels and monthly budgets; restores run in a single database transaction and preserve SMS-origin labels and fingerprints
 - No mandatory login; INR is the default currency
 
 ## Requirements
@@ -25,10 +27,10 @@ QuickSpend is an offline-first Android expense tracker for INR users. It is buil
 ## Build locally
 Open the project in Android Studio, sync Gradle and run the app configuration.
 
-Command line (with Gradle 8.9 installed):
+Command line (the repo includes the Gradle wrapper, so no local Gradle install is needed):
 ```bash
-gradle testDebugUnitTest assembleDebug
-gradle assembleRelease
+./gradlew testDebugUnitTest assembleDebug
+./gradlew assembleRelease
 ```
 
 Release output:

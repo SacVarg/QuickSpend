@@ -1,154 +1,263 @@
 package com.sacvarg.quickspend
 
-import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sacvarg.quickspend.ui.AccountsScreen
+import com.sacvarg.quickspend.ui.ActivityScreen
+import com.sacvarg.quickspend.ui.AddExpenseDialog
+import com.sacvarg.quickspend.ui.EditBudgetDialog
+import com.sacvarg.quickspend.ui.Format
+import com.sacvarg.quickspend.ui.HomeScreen
+import com.sacvarg.quickspend.ui.InsightsScreen
+import com.sacvarg.quickspend.ui.QuickSpendTheme
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.*
 
-private val ink=Color(0xFF17221F); private val mint=Color(0xFFB9F2D0); private val bg=Color(0xFFF5F7F5)
-class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent{QuickSpend()}}}
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable fun QuickSpend(){
- val ctx=androidx.compose.ui.platform.LocalContext.current; val dao=remember{SpendDb.get(ctx).dao()}; val rows by dao.all().collectAsStateWithLifecycle(emptyList()); val accounts by dao.accounts().collectAsStateWithLifecycle(emptyList()); val accountOptions=(accounts.map{it.name}+listOf("Savings Account","Credit Card")).distinct(); val scope=rememberCoroutineScope()
- var page by remember{mutableStateOf("Home")}; var add by remember{mutableStateOf(false)}; var budgetDialog by remember{mutableStateOf(false)}; var amount by remember{mutableStateOf("")}; var merchant by remember{mutableStateOf("")}; var formError by remember{mutableStateOf("")}; var cat by remember{mutableStateOf("Food")}; var account by remember{mutableStateOf("Savings Account")}; var budget by remember{mutableStateOf("15000")}; val monthKey=remember{SimpleDateFormat("yyyy-MM",Locale.US).format(Date())}; LaunchedEffect(monthKey){dao.budget(monthKey)?.let{budget=it.amount.toString()}}
- var backupStatus by remember{mutableStateOf("")}
- val exportBackup=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->if(uri!=null)scope.launch{try{ctx.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use{it.write(BackupManager.export(dao))};backupStatus="Backup exported"}catch(e:Exception){backupStatus="Backup export failed"}}}
- val importBackup=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)scope.launch{try{val json=ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use{it.readText()}?:error("Cannot read selected file");BackupManager.restore(dao,json);backupStatus="Backup restored"}catch(e:Exception){backupStatus="Restore failed: invalid backup"}}}
- val sms=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){}
- val month=Calendar.getInstance().apply{set(Calendar.DAY_OF_MONTH,1);set(Calendar.HOUR_OF_DAY,0);set(Calendar.MINUTE,0);set(Calendar.SECOND,0);set(Calendar.MILLISECOND,0)}.timeInMillis
- val spent=rows.filter{it.date>=month}.sumOf{it.amount}; val fmt:(Double)->String={java.text.NumberFormat.getCurrencyInstance(Locale("en","IN")).format(it)}
- MaterialTheme(colorScheme=lightColorScheme(primary=ink,secondary=Color(0xFF34845D),background=bg,surface=Color.White)){
- Scaffold(containerColor=bg,topBar={TopAppBar(title={Text("QuickSpend",fontWeight=FontWeight.ExtraBold)},actions={Text("₹ INR",Modifier.padding(end=16.dp),fontWeight=FontWeight.Bold)})},bottomBar={NavigationBar{listOf("Home","Activity","Insights","Accounts").forEach{p->NavigationBarItem(selected=page==p,onClick={page=p},icon={Icon(when(p){"Home"->Icons.Default.Home;"Activity"->Icons.Default.ReceiptLong;"Insights"->Icons.Default.BarChart;else->Icons.Default.AccountBalanceWallet},null)},label={Text(p)})}}},floatingActionButton={if(page!="Accounts")FloatingActionButton(onClick={add=true},containerColor=mint){Icon(Icons.Default.Add,null)}}){padding->
- Column(Modifier.padding(padding).fillMaxSize().padding(horizontal=16.dp)){
- when(page){
- "Home"->{Spacer(Modifier.height(12.dp));Card(colors=CardDefaults.cardColors(containerColor=ink),shape=RoundedCornerShape(24.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(22.dp)){Text("SPENT THIS MONTH",color=Color.LightGray,fontSize=11.sp,fontWeight=FontWeight.Bold);Text(fmt(spent),color=Color.White,fontSize=32.sp,fontWeight=FontWeight.Bold);Spacer(Modifier.height(16.dp));Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Monthly budget",color=Color.LightGray);Text(fmt(budget.toDoubleOrNull()?:15000.0),color=mint)};LinearProgressIndicator(progress={(spent/(budget.toDoubleOrNull()?:15000.0).coerceAtLeast(1.0)).toFloat().coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth().padding(top=8.dp),color=mint,trackColor=Color.DarkGray);Text("Remaining: "+fmt(((budget.toDoubleOrNull()?:15000.0)-spent).coerceAtLeast(0.0)),color=mint,modifier=Modifier.padding(top=8.dp))}};Row(Modifier.fillMaxWidth().padding(vertical=18.dp),horizontalArrangement=Arrangement.SpaceBetween){Text("Recent transactions",fontSize=18.sp,fontWeight=FontWeight.Bold);Text("Edit budget",color=Color(0xFF34845D),modifier=Modifier.clickable{budgetDialog=true})};Rows(rows.take(6),fmt,onUpdate={e->scope.launch{dao.update(e)}},onDelete={e->scope.launch{dao.delete(e)}})}
- "Activity"->{Text("All transactions",fontSize=22.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(vertical=16.dp));Rows(rows,fmt,onUpdate={e->scope.launch{dao.update(e)}},onDelete={e->scope.launch{dao.delete(e)}})}
- "Insights"->{Text("Category breakdown",fontSize=22.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(vertical=16.dp));val groups=rows.groupBy{it.category}.mapValues{it.value.sumOf{e->e.amount}}.toList().sortedByDescending{it.second};if(groups.isEmpty())Text("Add expenses to see your spending insights",color=Color.Gray);groups.forEach{(name,value)->Column(Modifier.fillMaxWidth().padding(vertical=9.dp)){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(name,fontWeight=FontWeight.SemiBold);Text(fmt(value))};LinearProgressIndicator(progress={(value/(spent.takeIf{it>0}?:1.0)).toFloat().coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth().padding(top=6.dp))}}
- Text("By account",fontSize=18.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=18.dp,bottom=8.dp))
- rows.groupBy{it.account}.mapValues{it.value.sumOf{e->e.amount}}.toList().sortedByDescending{it.second}.forEach{(name,value)->Row(Modifier.fillMaxWidth().padding(vertical=6.dp),horizontalArrangement=Arrangement.SpaceBetween){Text(name);Text(fmt(value),fontWeight=FontWeight.SemiBold)}}
- }
- else->{Text("Accounts",fontSize=22.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(vertical=16.dp));accounts.forEach{ListItem(headlineContent={Text(it.name)},supportingContent={Text(it.type)},leadingContent={Icon(Icons.Default.AccountBalance,null)})};var name by remember{mutableStateOf("")};var type by remember{mutableStateOf("Savings")};OutlinedTextField(name,{name=it},label={Text("Account name")},modifier=Modifier.fillMaxWidth());OutlinedTextField(type,{type=it},label={Text("Type (Savings / Credit Card)")},modifier=Modifier.fillMaxWidth());Button(onClick={if(name.isNotBlank())scope.launch{dao.saveAccount(Account(name,type));name=""}},enabled=name.isNotBlank()){Text("Add account")};Divider(Modifier.padding(vertical=12.dp));Text("Automatic SMS detection",fontWeight=FontWeight.Bold);Text("Transaction alerts are parsed on-device after you grant permission. Bank message formats vary, so review imported entries for accuracy.",fontSize=13.sp,color=Color.Gray);Button(onClick={sms.launch(arrayOf(Manifest.permission.RECEIVE_SMS))}){Text("Enable SMS detection")}
- Divider(Modifier.padding(vertical=12.dp))
- Text("Backup & restore",fontWeight=FontWeight.Bold)
- Text("Export transactions and account labels to JSON, or restore a previous QuickSpend backup.",fontSize=13.sp,color=Color.Gray)
- Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick={exportBackup.launch("QuickSpend-backup.json")}){Text("Export backup")};OutlinedButton(onClick={importBackup.launch(arrayOf("application/json","text/*"))}){Text("Restore backup")}}
- if(backupStatus.isNotBlank())Text(backupStatus,fontSize=12.sp,color=Color(0xFF34845D))}
- }
- }
- }
- }
- if(add)AlertDialog(onDismissRequest={add=false},title={Text("Add expense")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){OutlinedTextField(amount,{amount=it},label={Text("Amount (₹)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal));OutlinedTextField(merchant,{merchant=it;formError=""},label={Text("Merchant / note")});if(formError.isNotBlank())Text(formError,color=Color.Red,fontSize=12.sp);Text("Category: $cat",Modifier.clickable{cat=listOf("Food","Transport","Shopping","Bills","Health","Other")[(listOf("Food","Transport","Shopping","Bills","Health","Other").indexOf(cat)+1)%6]});Text("Account: $account",Modifier.clickable{val i=accountOptions.indexOf(account);account=accountOptions[(i+1).mod(accountOptions.size)]})}},confirmButton={TextButton(onClick={val n=amount.toDoubleOrNull();if(n!=null&&n>0&&merchant.isNotBlank()){scope.launch{dao.add(Expense(amount=n,merchant=merchant.trim(),category=cat,account=account))};amount="";merchant="";formError="";add=false}else{formError="Enter a valid amount greater than zero and a description"}}){Text("Save")}},dismissButton={TextButton(onClick={add=false}){Text("Cancel")}})
- if(budgetDialog)AlertDialog(onDismissRequest={budgetDialog=false},title={Text("Monthly budget")},text={OutlinedTextField(budget,{budget=it},label={Text("INR budget")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))},confirmButton={TextButton(onClick={val value=budget.toDoubleOrNull();if(value!=null&&value>0)scope.launch{dao.saveBudget(Budget(monthKey,value));budgetDialog=false}}){Text("Save")}})
+/** Bottom navigation destinations. */
+enum class Page(val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
+    HOME("Home", Icons.Outlined.Home, Icons.Filled.Home),
+    ACTIVITY("Activity", Icons.Outlined.ReceiptLong, Icons.Filled.ReceiptLong),
+    INSIGHTS("Insights", Icons.Outlined.BarChart, Icons.Filled.BarChart),
+    ACCOUNTS("Accounts", Icons.Outlined.AccountBalanceWallet, Icons.Filled.AccountBalanceWallet);
 }
+
+class MainActivity : ComponentActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent { QuickSpendApp() }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Rows(
-    rows: List<Expense>,
-    fmt: (Double) -> String,
-    onUpdate: (Expense) -> Unit,
-    onDelete: (Expense) -> Unit
-) {
-    var editing by remember { mutableStateOf<Expense?>(null) }
-    var deleting by remember { mutableStateOf<Expense?>(null) }
+fun QuickSpendApp() {
+    QuickSpendTheme {
+        val context = LocalContext.current
+        val dao = remember { SpendDb.get(context).dao() }
+        val scope = rememberCoroutineScope()
+        val allExpenses by dao.all().collectAsStateWithLifecycle(emptyList())
+        val accounts by dao.accounts().collectAsStateWithLifecycle(emptyList())
+        val accountOptions = remember(accounts) {
+            (accounts.map { it.name } + listOf("Savings Account", "Credit Card")).distinct()
+        }
 
-    editing?.let { current ->
-        var amount by remember(current.id) { mutableStateOf(current.amount.toString()) }
-        var merchant by remember(current.id) { mutableStateOf(current.merchant) }
-        var category by remember(current.id) { mutableStateOf(current.category) }
-        var account by remember(current.id) { mutableStateOf(current.account) }
-        AlertDialog(
-            onDismissRequest = { editing = null },
-            title = { Text("Edit expense") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(amount, { amount = it }, label = { Text("Amount (₹)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                    OutlinedTextField(merchant, { merchant = it }, label = { Text("Merchant") })
-                    OutlinedTextField(category, { category = it }, label = { Text("Category") })
-                    OutlinedTextField(account, { account = it }, label = { Text("Paid from / account") })
+        var page by remember { mutableStateOf(Page.HOME) }
+        var showAddDialog by remember { mutableStateOf(false) }
+        var showBudgetDialog by remember { mutableStateOf(false) }
+
+        val monthKey = remember { Format.currentMonthKey() }
+        val monthStart = remember { Format.monthStart() }
+        var savedBudget by remember { mutableStateOf<Double?>(null) }
+        LaunchedEffect(monthKey) { savedBudget = dao.budget(monthKey)?.amount }
+        val budgetAmount = savedBudget ?: DEFAULT_BUDGET
+
+        val monthExpenses = remember(allExpenses, monthStart) {
+            allExpenses.filter { it.date >= monthStart }
+        }
+        val monthSpend = remember(monthExpenses) { monthExpenses.sumOf { it.amount } }
+
+        var backupMessage by remember { mutableStateOf<String?>(null) }
+        var backupFailed by remember { mutableStateOf(false) }
+        val exportBackup = rememberLauncherForActivityResult(
+            ActivityResultContracts.CreateDocument("application/json")
+        ) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            scope.launch {
+                try {
+                    val json = BackupManager.export(dao)
+                    context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use {
+                        it.write(json)
+                    } ?: error("Could not open the selected file")
+                    backupMessage = "Backup exported"
+                    backupFailed = false
+                } catch (e: Exception) {
+                    backupMessage = "Backup export failed"
+                    backupFailed = true
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val value = amount.toDoubleOrNull()
-                    if (value != null && value > 0 && merchant.isNotBlank() && category.isNotBlank() && account.isNotBlank()) {
-                        onUpdate(current.copy(amount = value, merchant = merchant.trim(), category = category.trim(), account = account.trim()))
-                        editing = null
-                    }
-                }) { Text("Save") }
-            },
-            dismissButton = { TextButton(onClick = { editing = null }) { Text("Cancel") } }
-        )
-    }
-
-    deleting?.let { current ->
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text("Delete expense?") },
-            text = { Text("This removes ${current.merchant} from your transaction history.") },
-            confirmButton = {
-                TextButton(onClick = { onDelete(current); deleting = null }) { Text("Delete") }
-            },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } }
-        )
-    }
-
-    if (rows.isEmpty()) {
-        Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Default.Savings, null, tint = Color.Gray, modifier = Modifier.size(40.dp))
-                Text("No expenses yet", fontWeight = FontWeight.Bold)
-                Text("Add an expense to get started", color = Color.Gray, fontSize = 12.sp)
             }
         }
-    } else {
-        LazyColumn {
-            items(rows) { expense ->
-                ListItem(
-                    headlineContent = { Text(expense.merchant, fontWeight = FontWeight.SemiBold) },
-                    supportingContent = {
-                        Text("${expense.category} · ${expense.account} · ${SimpleDateFormat("dd MMM", Locale.getDefault()).format(Date(expense.date))}", fontSize = 12.sp)
+        val importBackup = rememberLauncherForActivityResult(
+            ActivityResultContracts.OpenDocument()
+        ) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            scope.launch {
+                try {
+                    val json = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use {
+                        it.readText()
+                    } ?: error("Could not read the selected file")
+                    BackupManager.restore(dao, json)
+                    backupMessage = "Backup restored"
+                    backupFailed = false
+                } catch (e: Exception) {
+                    backupMessage = "Restore failed: invalid backup"
+                    backupFailed = true
+                }
+            }
+        }
+
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Text(
+                            "QuickSpend",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 20.sp
+                        )
                     },
-                    leadingContent = {
-                        Surface(color = mint, shape = RoundedCornerShape(12.dp)) {
-                            Icon(Icons.Default.Receipt, null, Modifier.padding(10.dp), tint = ink)
-                        }
-                    },
-                    trailingContent = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text("−" + fmt(expense.amount), fontWeight = FontWeight.Bold)
-                                if (expense.source == "SMS") Text("SMS", fontSize = 10.sp, color = Color(0xFF34845D))
-                            }
-                            IconButton(onClick = { editing = expense }) { Icon(Icons.Default.Edit, contentDescription = "Edit expense") }
-                            IconButton(onClick = { deleting = expense }) { Icon(Icons.Default.Delete, contentDescription = "Delete expense") }
-                        }
+                    actions = {
+                        Text(
+                            "₹ INR",
+                            modifier = Modifier.padding(end = 16.dp),
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
                     }
                 )
-                Divider()
+            },
+            bottomBar = {
+                NavigationBar {
+                    Page.entries.forEach { destination ->
+                        NavigationBarItem(
+                            selected = page == destination,
+                            onClick = { page = destination },
+                            icon = {
+                                Icon(
+                                    imageVector = if (page == destination) {
+                                        destination.selectedIcon
+                                    } else {
+                                        destination.icon
+                                    },
+                                    contentDescription = destination.label
+                                )
+                            },
+                            label = { Text(destination.label) }
+                        )
+                    }
+                }
+            },
+            floatingActionButton = {
+                if (page != Page.ACCOUNTS) {
+                    FloatingActionButton(
+                        onClick = { showAddDialog = true },
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    ) {
+                        Icon(Icons.Filled.Add, contentDescription = "Add expense")
+                    }
+                }
             }
+        ) { innerPadding ->
+            Column(
+                Modifier
+                    .padding(innerPadding)
+                    .fillMaxSize()
+            ) {
+                when (page) {
+                    Page.HOME -> HomeScreen(
+                        expenses = allExpenses,
+                        monthSpend = monthSpend,
+                        budget = budgetAmount,
+                        accountOptions = accountOptions,
+                        onEditBudget = { showBudgetDialog = true },
+                        onViewAll = { page = Page.ACTIVITY },
+                        onUpdate = { expense -> scope.launch { dao.update(expense) } },
+                        onDelete = { expense -> scope.launch { dao.delete(expense) } }
+                    )
+                    Page.ACTIVITY -> ActivityScreen(
+                        expenses = allExpenses,
+                        accountOptions = accountOptions,
+                        onUpdate = { expense -> scope.launch { dao.update(expense) } },
+                        onDelete = { expense -> scope.launch { dao.delete(expense) } }
+                    )
+                    Page.INSIGHTS -> InsightsScreen(monthExpenses)
+                    Page.ACCOUNTS -> AccountsScreen(
+                        accounts = accounts,
+                        onAddAccount = { name, type ->
+                            scope.launch { dao.saveAccount(Account(name, type)) }
+                        },
+                        onExportBackup = { exportBackup.launch("QuickSpend-backup.json") },
+                        onRestoreBackup = {
+                            importBackup.launch(arrayOf("application/json", "text/*"))
+                        },
+                        backupMessage = backupMessage,
+                        backupFailed = backupFailed
+                    )
+                }
+            }
+        }
+
+        if (showAddDialog) {
+            AddExpenseDialog(
+                accountOptions = accountOptions,
+                onDismiss = { showAddDialog = false },
+                onSave = { amount, merchant, category, account ->
+                    scope.launch {
+                        dao.add(
+                            Expense(
+                                amount = amount,
+                                merchant = merchant,
+                                category = category,
+                                account = account
+                            )
+                        )
+                    }
+                    showAddDialog = false
+                }
+            )
+        }
+        if (showBudgetDialog) {
+            EditBudgetDialog(
+                current = budgetAmount,
+                onDismiss = { showBudgetDialog = false },
+                onSave = { value ->
+                    scope.launch { dao.saveBudget(Budget(monthKey, value)) }
+                    savedBudget = value
+                    showBudgetDialog = false
+                }
+            )
         }
     }
 }

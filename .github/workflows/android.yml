@@ -24,10 +24,8 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
       - name: Build release APK
-        run: gradle testDebugUnitTest assembleRelease
+        run: ./gradlew testDebugUnitTest assembleRelease
       - name: Name release APK
         run: cp app/build/outputs/apk/release/*.apk QuickSpend-${GITHUB_REF_NAME}.apk
       - name: Upload APK artifact
