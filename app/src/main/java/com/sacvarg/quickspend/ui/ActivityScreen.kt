@@ -9,13 +9,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sacvarg.quickspend.AccountLabels
 import com.sacvarg.quickspend.AccountLedger
 import com.sacvarg.quickspend.AccountSummary
 import com.sacvarg.quickspend.CardIdentity
@@ -41,11 +48,12 @@ fun ActivityScreen(
     cards: List<CardIdentity>,
     selectedMonth: YearMonth,
     accountOptions: List<String>,
+    selectedFilter: String?,
+    onSelectFilter: (String?) -> Unit,
     onSelectMonth: (YearMonth) -> Unit,
     onUpdate: (Expense) -> Unit,
     onDelete: (Expense) -> Unit
 ) {
-    var selectedFilter by remember { mutableStateOf<String?>(null) }
     val activeFilter = selectedFilter?.takeIf { it in filters }
     val summary = remember(activeFilter, rows, cards) {
         AccountLedger.summary(activeFilter, rows, cards)
@@ -62,12 +70,6 @@ fun ActivityScreen(
         emptySubtitle = "Add one or import SMS from Accounts",
         header = {
             Column {
-                Text(
-                    "Transactions",
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = 16.dp)
-                )
                 MonthSelector(selected = selectedMonth, onSelect = onSelectMonth)
                 Row(
                     modifier = Modifier
@@ -78,14 +80,27 @@ fun ActivityScreen(
                 ) {
                     FilterChip(
                         selected = activeFilter == null,
-                        onClick = { selectedFilter = null },
+                        onClick = { onSelectFilter(null) },
                         label = { Text("All Transactions") }
                     )
                     filters.forEach { filter ->
+                        val isCard = AccountLabels.isCreditCard(filter, null) ||
+                            cards.any { it.display == filter }
                         FilterChip(
                             selected = activeFilter == filter,
-                            onClick = { selectedFilter = filter },
-                            label = { Text(filter) }
+                            onClick = { onSelectFilter(filter) },
+                            label = { Text(filter) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = if (isCard) {
+                                        Icons.Filled.CreditCard
+                                    } else {
+                                        Icons.Filled.AccountBalance
+                                    },
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
                         )
                     }
                 }
@@ -100,6 +115,12 @@ fun ActivityScreen(
 
 @Composable
 private fun AccountSummaryCard(summary: AccountSummary) {
+    var showAllCategories by remember(
+        summary.label,
+        summary.spending,
+        summary.categories.size
+    ) { mutableStateOf(false) }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -110,27 +131,23 @@ private fun AccountSummaryCard(summary: AccountSummary) {
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(Modifier.padding(16.dp)) {
-            Text(
-                summary.label,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.height(8.dp))
-
             val card = summary.card
             if (card != null) {
-                SummaryLine("Purchases", card.purchases, MaterialTheme.colorScheme.primary)
-                SummaryLine("Payments made", card.repayments, MaterialTheme.colorScheme.secondary)
-                if (card.refunds > 0.0) SummaryLine("Refunds / reversals", card.refunds)
-                SummaryLine(
+                Text(
                     "Outstanding (recorded)",
-                    card.outstanding,
-                    if (card.outstanding > 0.0) MaterialTheme.colorScheme.error
-                    else MaterialTheme.colorScheme.secondary
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                card.reportedDue?.let { reported ->
-                    SummaryLine("Bank-reported due", reported)
-                }
+                Text(
+                    Format.inr(card.outstanding),
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (card.fullyPaid) {
+                        MaterialTheme.colorScheme.secondary
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    }
+                )
                 Text(
                     when {
                         card.fullyPaid ->
@@ -145,16 +162,38 @@ private fun AccountSummaryCard(summary: AccountSummary) {
                     },
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 6.dp)
+                    modifier = Modifier.padding(top = 4.dp)
                 )
+                Spacer(Modifier.height(10.dp))
+                SummaryLine("Purchases", card.purchases, MaterialTheme.colorScheme.primary)
+                SummaryLine("Payments made", card.repayments)
+                if (card.refunds > 0.0) SummaryLine("Refunds / reversals", card.refunds)
+                card.reportedDue?.let { reported ->
+                    SummaryLine(
+                        "Bank-reported due",
+                        reported,
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             } else {
+                Text(
+                    "Net spending",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    Format.inr(summary.netSpending),
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.height(8.dp))
                 SummaryLine("Total spending", summary.spending, MaterialTheme.colorScheme.primary)
                 if (summary.refunds > 0.0) SummaryLine("Refunds / reversals", summary.refunds)
-                SummaryLine("Net spending", summary.netSpending, MaterialTheme.colorScheme.primary)
                 SummaryLine(
                     "Transactions",
                     summary.transactionCount.toDouble(),
-                    MaterialTheme.colorScheme.primary,
+                    MaterialTheme.colorScheme.onSurface,
                     raw = true
                 )
                 if (summary.label == "All Transactions") {
@@ -189,8 +228,24 @@ private fun AccountSummaryCard(summary: AccountSummary) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 14.dp, bottom = 2.dp)
                 )
-                summary.categories.forEach { category ->
+                val visibleCategories = if (showAllCategories) {
+                    summary.categories
+                } else {
+                    summary.categories.take(3)
+                }
+                visibleCategories.forEach { category ->
                     CategorySpendingRow(category)
+                }
+                if (summary.categories.size > 3) {
+                    TextButton(onClick = { showAllCategories = !showAllCategories }) {
+                        Text(
+                            if (showAllCategories) {
+                                "Show fewer categories"
+                            } else {
+                                "Show all ${summary.categories.size} categories"
+                            }
+                        )
+                    }
                 }
             } else {
                 Text(

@@ -4,25 +4,43 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -39,7 +57,8 @@ import com.sacvarg.quickspend.TRANSACTION_TYPES
 import com.sacvarg.quickspend.kindLabel
 import com.sacvarg.quickspend.normalizeKind
 
-/** Dialog for entering a new expense with category chips and an account dropdown. */
+/** Bottom-sheet form for entering a new expense with category chips and an account dropdown. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddExpenseDialog(
     accountOptions: List<String>,
@@ -50,52 +69,101 @@ fun AddExpenseDialog(
     var merchant by remember { mutableStateOf("") }
     var category by remember { mutableStateOf(CATEGORIES.first()) }
     var account by remember { mutableStateOf(accountOptions.firstOrNull() ?: "Savings Account") }
-    var error by remember { mutableStateOf("") }
+    var amountError by remember { mutableStateOf<String?>(null) }
+    var merchantError by remember { mutableStateOf<String?>(null) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val amountFocusRequester = remember { FocusRequester() }
 
-    AlertDialog(
+    LaunchedEffect(Unit) {
+        runCatching { amountFocusRequester.requestFocus() }
+    }
+
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text("Add expense") },
-        text = {
-            ExpenseFormFields(
-                amount = amount,
-                onAmountChange = {
-                    amount = it
-                    error = ""
-                },
-                merchant = merchant,
-                onMerchantChange = {
-                    merchant = it
-                    error = ""
-                },
-                category = category,
-                onCategoryChange = { category = it },
-                account = account,
-                onAccountChange = { account = it },
-                accountOptions = accountOptions,
-                error = error
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val value = amount.toDoubleOrNull()
-                when {
-                    value == null || value <= 0.0 -> error = "Enter a valid amount greater than zero"
-                    merchant.isBlank() -> error = "Enter a merchant or note"
-                    else -> onSave(value, merchant.trim(), category, account)
-                }
-            }) { Text("Save") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-    )
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.92f)
+                .imePadding()
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp)
+                    .padding(top = 4.dp)
+            ) {
+                Text("Add expense", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(16.dp))
+                ExpenseFormFields(
+                    amount = amount,
+                    onAmountChange = {
+                        amount = it
+                        amountError = null
+                    },
+                    merchant = merchant,
+                    onMerchantChange = {
+                        merchant = it
+                        merchantError = null
+                    },
+                    category = category,
+                    onCategoryChange = { category = it },
+                    account = account,
+                    onAccountChange = { account = it },
+                    accountOptions = accountOptions,
+                    amountFocusRequester = amountFocusRequester,
+                    amountError = amountError,
+                    merchantError = merchantError
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .padding(top = 8.dp, bottom = 16.dp)
+            ) {
+                Button(
+                    onClick = {
+                        val value = amount.toDoubleOrNull()
+                        amountError = if (value == null || value <= 0.0) {
+                            "Enter a valid amount greater than zero"
+                        } else {
+                            null
+                        }
+                        merchantError = if (merchant.isBlank()) {
+                            "Enter a merchant or note"
+                        } else {
+                            null
+                        }
+                        if (amountError == null && merchantError == null && value != null) {
+                            onSave(value, merchant.trim(), category, account)
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                ) { Text("Save expense") }
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Cancel") }
+            }
+        }
+    }
 }
 
-/** Dialog for correcting an existing transaction, including SMS-derived labels. */
+/** Bottom-sheet form for correcting an existing transaction, including SMS-derived labels. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditExpenseDialog(
     expense: Expense,
     accountOptions: List<String>,
     cardOptions: List<CardIdentity> = emptyList(),
     onDismiss: () -> Unit,
+    onDeleteRequest: (() -> Unit)? = null,
     onSave: (Expense) -> Unit
 ) {
     var amount by remember(expense.id) { mutableStateOf(expense.amount.toString()) }
@@ -113,7 +181,9 @@ fun EditExpenseDialog(
     var type by remember(expense.id) { mutableStateOf(normalizeKind(expense.kind)) }
     var targetAccount by remember(expense.id) { mutableStateOf(expense.targetAccount) }
     var targetCardLast4 by remember(expense.id) { mutableStateOf(expense.targetCardLast4) }
-    var error by remember(expense.id) { mutableStateOf("") }
+    var amountError by remember(expense.id) { mutableStateOf<String?>(null) }
+    var merchantError by remember(expense.id) { mutableStateOf<String?>(null) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val cardLabels = cardOptions.map { it.display }.distinct()
     val accountChoices = remember(accountOptions, cardLabels) {
@@ -126,82 +196,139 @@ fun EditExpenseDialog(
         ?: targetAccount?.let { AccountLabels.display(it, targetCardLast4) }
         ?: "Unmatched"
 
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text("Edit expense") },
-        text = {
-            ExpenseFormFields(
-                amount = amount,
-                onAmountChange = {
-                    amount = it
-                    error = ""
-                },
-                merchant = merchant,
-                onMerchantChange = {
-                    merchant = it
-                    error = ""
-                },
-                category = category,
-                onCategoryChange = { category = it },
-                account = account,
-                onAccountChange = { account = it },
-                accountOptions = accountChoices,
-                error = error,
-                type = type,
-                onTypeChange = { type = it },
-                targetDisplay = targetDisplay,
-                targetLabels = cardLabels,
-                onTargetChange = { selected ->
-                    if (selected == "Unmatched") {
-                        targetAccount = null
-                        targetCardLast4 = null
-                    } else {
-                        val option = cardOptions.firstOrNull { it.display == selected }
-                        targetAccount = option?.account ?: selected
-                        targetCardLast4 = option?.cardLast4
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.92f)
+                .imePadding()
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp)
+                    .padding(top = 4.dp)
+            ) {
+                Text("Edit transaction", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(16.dp))
+                ExpenseFormFields(
+                    amount = amount,
+                    onAmountChange = {
+                        amount = it
+                        amountError = null
+                    },
+                    merchant = merchant,
+                    onMerchantChange = {
+                        merchant = it
+                        merchantError = null
+                    },
+                    category = category,
+                    onCategoryChange = { category = it },
+                    account = account,
+                    onAccountChange = { account = it },
+                    accountOptions = accountChoices,
+                    amountError = amountError,
+                    merchantError = merchantError,
+                    type = type,
+                    onTypeChange = { type = it },
+                    targetDisplay = targetDisplay,
+                    targetLabels = cardLabels,
+                    onTargetChange = { selected ->
+                        if (selected == "Unmatched") {
+                            targetAccount = null
+                            targetCardLast4 = null
+                        } else {
+                            val option = cardOptions.firstOrNull { it.display == selected }
+                            targetAccount = option?.account ?: selected
+                            targetCardLast4 = option?.cardLast4
+                        }
+                    }
+                )
+                if (onDeleteRequest != null) {
+                    HorizontalDivider(Modifier.padding(top = 20.dp))
+                    TextButton(
+                        onClick = onDeleteRequest,
+                        colors = ButtonDefaults.textButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error
+                        ),
+                        modifier = Modifier.padding(top = 4.dp)
+                    ) {
+                        Icon(
+                            Icons.Outlined.Delete,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("Delete transaction")
                     }
                 }
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val value = amount.toDoubleOrNull()
-                val isRepayment = type == KIND_CARD_REPAYMENT
-                val matchedCard = cardOptions.firstOrNull { it.display == account }
-                    ?: cardOptions.firstOrNull { it.account.equals(account, ignoreCase = true) }
-                val newAccount = matchedCard?.account ?: account
-                val newCardLast4 = matchedCard?.cardLast4
-                    ?: if (AccountLabels.isCreditCard(newAccount, null)) expense.cardLast4 else null
-                val newAccountType = when {
-                    matchedCard != null || AccountLabels.isCreditCard(newAccount, null) ->
-                        ACCOUNT_CREDIT_CARD
-                    newAccount.contains("current", ignoreCase = true) -> ACCOUNT_CURRENT
-                    newAccount.contains("savings", ignoreCase = true) ||
-                        newAccount.contains("bank", ignoreCase = true) -> ACCOUNT_SAVINGS
-                    else -> expense.accountType
-                }
-                when {
-                    value == null || value <= 0.0 -> error = "Enter a valid amount greater than zero"
-                    merchant.isBlank() -> error = "Enter a merchant or note"
-                    else -> onSave(
-                        expense.copy(
-                            amount = value,
-                            merchant = merchant.trim(),
-                            category = category,
-                            account = newAccount,
-                            accountType = newAccountType,
-                            cardLast4 = newCardLast4,
-                            kind = type,
-                            targetAccount = if (isRepayment) targetAccount else null,
-                            targetCardLast4 = if (isRepayment) targetCardLast4 else null,
-                            manuallyEdited = true
+                Spacer(Modifier.height(8.dp))
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .padding(top = 8.dp, bottom = 16.dp)
+            ) {
+                Button(
+                    onClick = {
+                        val value = amount.toDoubleOrNull()
+                        amountError = if (value == null || value <= 0.0) {
+                            "Enter a valid amount greater than zero"
+                        } else {
+                            null
+                        }
+                        merchantError = if (merchant.isBlank()) {
+                            "Enter a merchant or note"
+                        } else {
+                            null
+                        }
+                        if (amountError != null || merchantError != null || value == null) return@Button
+                        val isRepayment = type == KIND_CARD_REPAYMENT
+                        val matchedCard = cardOptions.firstOrNull { it.display == account }
+                            ?: cardOptions.firstOrNull { it.account.equals(account, ignoreCase = true) }
+                        val newAccount = matchedCard?.account ?: account
+                        val newCardLast4 = matchedCard?.cardLast4
+                            ?: if (AccountLabels.isCreditCard(newAccount, null)) expense.cardLast4 else null
+                        val newAccountType = when {
+                            matchedCard != null || AccountLabels.isCreditCard(newAccount, null) ->
+                                ACCOUNT_CREDIT_CARD
+                            newAccount.contains("current", ignoreCase = true) -> ACCOUNT_CURRENT
+                            newAccount.contains("savings", ignoreCase = true) ||
+                                newAccount.contains("bank", ignoreCase = true) -> ACCOUNT_SAVINGS
+                            else -> expense.accountType
+                        }
+                        onSave(
+                            expense.copy(
+                                amount = value,
+                                merchant = merchant.trim(),
+                                category = category,
+                                account = newAccount,
+                                accountType = newAccountType,
+                                cardLast4 = newCardLast4,
+                                kind = type,
+                                targetAccount = if (isRepayment) targetAccount else null,
+                                targetCardLast4 = if (isRepayment) targetCardLast4 else null,
+                                manuallyEdited = true
+                            )
                         )
-                    )
-                }
-            }) { Text("Save") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-    )
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                ) { Text("Save changes") }
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Cancel") }
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -216,29 +343,54 @@ private fun ExpenseFormFields(
     account: String,
     onAccountChange: (String) -> Unit,
     accountOptions: List<String>,
-    error: String,
+    amountFocusRequester: FocusRequester? = null,
+    amountError: String? = null,
+    merchantError: String? = null,
     type: String = KIND_EXPENSE,
     onTypeChange: ((String) -> Unit)? = null,
     targetDisplay: String? = null,
     targetLabels: List<String> = emptyList(),
     onTargetChange: ((String) -> Unit)? = null
 ) {
-    Column(
-        modifier = Modifier.verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
+    val amountModifier = if (amountFocusRequester != null) {
+        Modifier
+            .fillMaxWidth()
+            .focusRequester(amountFocusRequester)
+    } else {
+        Modifier.fillMaxWidth()
+    }
+    val amountErrorText = amountError
+    val merchantErrorText = merchantError
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedTextField(
             value = amount,
             onValueChange = onAmountChange,
-            label = { Text("Amount (₹)") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            label = { Text("Amount") },
+            prefix = { Text("₹") },
+            textStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
+            isError = amountErrorText != null,
+            supportingText = if (amountErrorText != null) {
+                { Text(amountErrorText) }
+            } else {
+                null
+            },
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Decimal,
+                imeAction = ImeAction.Next
+            ),
             singleLine = true,
-            modifier = Modifier.fillMaxWidth()
+            modifier = amountModifier
         )
         OutlinedTextField(
             value = merchant,
             onValueChange = onMerchantChange,
             label = { Text("Merchant / note") },
+            isError = merchantErrorText != null,
+            supportingText = if (merchantErrorText != null) {
+                { Text(merchantErrorText) }
+            } else {
+                null
+            },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -262,7 +414,10 @@ private fun ExpenseFormFields(
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 TRANSACTION_TYPES.forEach { option ->
                     FilterChip(
                         selected = option == type,
@@ -279,14 +434,6 @@ private fun ExpenseFormFields(
                 onSelect = onTargetChange,
                 modifier = Modifier.fillMaxWidth(),
                 label = "Card repaid"
-            )
-        }
-        if (error.isNotBlank()) {
-            Text(
-                error,
-                color = MaterialTheme.colorScheme.error,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(top = 2.dp)
             )
         }
     }
@@ -306,26 +453,23 @@ fun EditBudgetDialog(
         onDismissRequest = onDismiss,
         title = { Text("Monthly budget") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = value,
-                    onValueChange = {
-                        value = it
-                        error = ""
-                    },
-                    label = { Text("INR budget") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (error.isNotBlank()) {
-                    Text(
-                        error,
-                        color = MaterialTheme.colorScheme.error,
-                        fontSize = 12.sp
-                    )
-                }
-            }
+            OutlinedTextField(
+                value = value,
+                onValueChange = {
+                    value = it
+                    error = ""
+                },
+                label = { Text("INR budget") },
+                isError = error.isNotBlank(),
+                supportingText = if (error.isNotBlank()) {
+                    { Text(error) }
+                } else {
+                    null
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
         },
         confirmButton = {
             TextButton(onClick = {
@@ -350,8 +494,8 @@ fun DeleteExpenseDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Delete expense?") },
-        text = { Text("This removes ${expense.merchant} from your transaction history.") },
+        title = { Text("Delete transaction?") },
+        text = { Text("This permanently removes ${expense.merchant} from your transaction history.") },
         confirmButton = {
             TextButton(
                 onClick = onConfirm,

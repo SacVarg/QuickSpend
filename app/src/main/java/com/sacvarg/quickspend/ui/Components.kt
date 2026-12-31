@@ -1,6 +1,5 @@
 package com.sacvarg.quickspend.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -8,46 +7,53 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CallReceived
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Savings
-import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.ShoppingBag
-import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,13 +64,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sacvarg.quickspend.AccountLabels
-import com.sacvarg.quickspend.CATEGORIES
 import com.sacvarg.quickspend.CardIdentity
+import com.sacvarg.quickspend.CATEGORIES
 import com.sacvarg.quickspend.Expense
 import com.sacvarg.quickspend.KIND_CARD_REPAYMENT
 import com.sacvarg.quickspend.KIND_EXPENSE
@@ -77,11 +87,10 @@ import com.sacvarg.quickspend.KIND_TRANSFER
 import com.sacvarg.quickspend.SOURCE_SMS
 import com.sacvarg.quickspend.kindLabel
 import com.sacvarg.quickspend.normalizeKind
-import java.time.YearMonth
 
 /**
  * Scrollable list of transactions with built-in edit/delete dialogs and an
- * optional header (used by the account-filtered transaction view).
+ * optional header (used by the dashboard and account-filtered transaction view).
  */
 @Composable
 fun TransactionList(
@@ -102,8 +111,10 @@ fun TransactionList(
         EmptyState(emptyTitle, emptySubtitle)
     } else {
         LazyColumn(
-            modifier = modifier,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            contentPadding = PaddingValues(bottom = 88.dp)
         ) {
             if (header != null) {
                 item(key = "header") { header() }
@@ -111,11 +122,16 @@ fun TransactionList(
             if (expenses.isEmpty()) {
                 item(key = "empty") { EmptyState(emptyTitle, emptySubtitle) }
             } else {
-                items(expenses, key = { it.id }) { expense ->
+                itemsIndexed(expenses, key = { _, expense -> expense.id }) { index, expense ->
+                    if (index > 0) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(start = 54.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                        )
+                    }
                     TransactionRow(
                         expense = expense,
-                        onClick = { editing = expense },
-                        onDeleteRequest = { deleting = expense }
+                        onClick = { editing = expense }
                     )
                 }
             }
@@ -128,6 +144,10 @@ fun TransactionList(
             accountOptions = accountOptions,
             cardOptions = cardOptions,
             onDismiss = { editing = null },
+            onDeleteRequest = {
+                editing = null
+                deleting = expense
+            },
             onSave = { updated ->
                 onUpdate(updated)
                 editing = null
@@ -150,8 +170,7 @@ fun TransactionList(
 @Composable
 private fun TransactionRow(
     expense: Expense,
-    onClick: () -> Unit,
-    onDeleteRequest: () -> Unit
+    onClick: () -> Unit
 ) {
     var expanded by remember(expense.id) { mutableStateOf(false) }
     val kind = normalizeKind(expense.kind)
@@ -160,9 +179,6 @@ private fun TransactionRow(
     val sign = when (kind) {
         KIND_EXPENSE -> "−"
         KIND_INCOME, KIND_SALARY, KIND_REFUND, KIND_REVERSAL -> "+"
-        KIND_CARD_REPAYMENT -> "↔ "
-        KIND_TRANSFER -> "⇄ "
-        KIND_FAILED -> "✕ "
         else -> ""
     }
     val amountColor = when {
@@ -188,134 +204,185 @@ private fun TransactionRow(
         KIND_INCOME, KIND_SALARY -> Icons.Filled.CallReceived
         else -> categoryIcon(expense.category)
     }
-    val meta = buildList {
-        add(expense.category)
-        add(accountLabel)
-        expense.paymentMethod?.takeIf { it.isNotBlank() }?.let { add(it) }
-    }.joinToString(" · ")
+    val meta = "${expense.category} · $accountLabel"
+    val detailLines = buildList {
+        if (expense.manuallyEdited) add("Edited by you")
+        expense.paymentMethod?.takeIf { it.isNotBlank() }?.let { add("Payment method · $it") }
+        expense.reference?.takeIf { it.isNotBlank() }?.let { add("Reference · $it") }
+        if (expense.source == SOURCE_SMS) add("Imported from SMS")
+    }
+    val hasDetails = detailLines.isNotEmpty() || !expense.originalSms.isNullOrBlank()
+    val unmatchedRepayment = kind == KIND_CARD_REPAYMENT && expense.targetAccount == null &&
+        !AccountLabels.isCreditCard(expense.account, expense.accountType)
 
-    Card(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClick = onClick)
     ) {
-        Column {
-            Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                color = rowTint.copy(alpha = 0.15f),
+                shape = CircleShape
             ) {
-                Surface(
-                    color = rowTint.copy(alpha = 0.15f),
-                    shape = CircleShape
-                ) {
-                    Icon(
-                        imageVector = rowIcon,
-                        contentDescription = typeLabel,
-                        tint = rowTint,
-                        modifier = Modifier
-                            .padding(9.dp)
-                            .size(20.dp)
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
+                Icon(
+                    imageVector = rowIcon,
+                    contentDescription = typeLabel,
+                    tint = rowTint,
+                    modifier = Modifier
+                        .padding(9.dp)
+                        .size(20.dp)
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    expense.merchant,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    meta,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    "${Format.dateTime(expense.date)} · $typeLabel",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    sign + Format.inr(expense.amount),
+                    fontWeight = FontWeight.Bold,
+                    color = amountColor
+                )
+                if (unmatchedRepayment) {
                     Text(
-                        expense.merchant,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        meta,
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        buildString {
-                            append(Format.dateTime(expense.date))
-                            append(" · ")
-                            append(typeLabel)
-                            expense.reference?.let { append(" · Ref ").append(it) }
-                        },
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        sign + Format.inr(expense.amount),
+                        "Unmatched",
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        color = amountColor
-                    )
-                    if (expense.source == SOURCE_SMS) {
-                        Text(
-                            "SMS",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-                    }
-                    if (expense.manuallyEdited) {
-                        Text(
-                            "Edited",
-                            fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (kind == KIND_CARD_REPAYMENT && expense.targetAccount == null &&
-                        !AccountLabels.isCreditCard(expense.account, expense.accountType)
-                    ) {
-                        Text(
-                            "Unmatched repayment",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
-                IconButton(onClick = onDeleteRequest) {
-                    Icon(
-                        Icons.Outlined.Delete,
-                        contentDescription = "Delete expense",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
+                        color = MaterialTheme.colorScheme.error
                     )
                 }
             }
-            if (!expense.originalSms.isNullOrBlank()) {
+        }
+        if (hasDetails) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clickable { expanded = !expanded }
+                    .padding(start = 54.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
-                    if (expanded) "Hide original SMS" else "View original SMS",
-                    fontSize = 11.sp,
+                    when {
+                        expanded -> "Hide details"
+                        !expense.originalSms.isNullOrBlank() -> "View original SMS"
+                        else -> "View details"
+                    },
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(
+                    imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            if (expanded) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { expanded = !expanded }
-                        .padding(start = 14.dp, end = 14.dp, bottom = 10.dp)
-                )
-                if (expanded) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
+                        .padding(start = 54.dp, end = 4.dp, bottom = 12.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text(
-                            expense.originalSms.orEmpty(),
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(10.dp)
-                        )
+                        detailLines.forEach { line ->
+                            Text(
+                                line,
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        expense.originalSms?.takeIf { it.isNotBlank() }?.let { sms ->
+                            if (detailLines.isNotEmpty()) Spacer(Modifier.height(4.dp))
+                            Text(
+                                sms,
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun StatusBanner(
+    message: String,
+    isError: Boolean,
+    modifier: Modifier = Modifier,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null
+) {
+    val container = if (isError) {
+        MaterialTheme.colorScheme.errorContainer
+    } else {
+        MaterialTheme.colorScheme.secondaryContainer
+    }
+    val content = if (isError) {
+        MaterialTheme.colorScheme.onErrorContainer
+    } else {
+        MaterialTheme.colorScheme.onSecondaryContainer
+    }
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        shape = RoundedCornerShape(12.dp),
+        color = container,
+        contentColor = content
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Icon(
+                imageVector = if (isError) Icons.Filled.ErrorOutline else Icons.Filled.CheckCircle,
+                contentDescription = null,
+                modifier = Modifier
+                    .padding(top = 1.dp)
+                    .size(18.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f)) {
+                Text(message, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                if (actionLabel != null && onAction != null) {
+                    TextButton(onClick = onAction) { Text(actionLabel) }
                 }
             }
         }
@@ -348,11 +415,11 @@ fun EmptyState(title: String, subtitle: String) {
     }
 }
 
-/** Month stepper used on the dashboard and insights screens. */
+/** Month stepper used on the dashboard, activity, insights and SMS-import sections. */
 @Composable
 fun MonthSelector(
-    selected: YearMonth,
-    onSelect: (YearMonth) -> Unit,
+    selected: java.time.YearMonth,
+    onSelect: (java.time.YearMonth) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -410,7 +477,8 @@ fun CategoryChips(
 ) {
     FlowRow(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         CATEGORIES.forEach { category ->
             FilterChip(
@@ -422,7 +490,8 @@ fun CategoryChips(
     }
 }
 
-/** Read-only dropdown for picking an account or target card. */
+/** Accessible Material dropdown for picking an account or target card. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountDropdown(
     options: List<String>,
@@ -432,24 +501,22 @@ fun AccountDropdown(
     label: String = "Paid from"
 ) {
     var expanded by remember { mutableStateOf(false) }
-    Box(modifier) {
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = !expanded },
+        modifier = modifier
+    ) {
         OutlinedTextField(
             value = selected,
             onValueChange = {},
             readOnly = true,
             label = { Text(label) },
-            singleLine = true,
-            trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
-            modifier = Modifier.fillMaxWidth()
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier
+                .menuAnchor()
+                .fillMaxWidth()
         )
-        // Read-only fields do not open the menu themselves; this transparent
-        // overlay turns the whole field into the dropdown trigger.
-        Box(
-            Modifier
-                .matchParentSize()
-                .clickable { expanded = true }
-        )
-        DropdownMenu(
+        ExposedDropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false }
         ) {
@@ -466,7 +533,7 @@ fun AccountDropdown(
     }
 }
 
-private fun categoryIcon(category: String): ImageVector = when (category) {
+fun categoryIcon(category: String): ImageVector = when (category) {
     "Food" -> Icons.Filled.Restaurant
     "Transport" -> Icons.Filled.DirectionsCar
     "Shopping" -> Icons.Filled.ShoppingBag

@@ -1,15 +1,20 @@
 package com.sacvarg.quickspend
 
 import android.Manifest
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
@@ -20,22 +25,27 @@ import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -100,10 +110,14 @@ fun QuickSpendApp() {
             DuplicateDetector.findExistingDuplicates(allExpenses)
         }
 
-        var page by remember { mutableStateOf(Page.HOME) }
+        var pageName by rememberSaveable { mutableStateOf(Page.HOME.name) }
+        val page = Page.valueOf(pageName)
+        var activityFilter by rememberSaveable { mutableStateOf<String?>(null) }
         var showAddDialog by remember { mutableStateOf(false) }
         var showBudgetDialog by remember { mutableStateOf(false) }
-        var selectedMonth by remember { mutableStateOf(YearMonth.now()) }
+
+        var selectedMonthKey by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
+        val selectedMonth = remember(selectedMonthKey) { YearMonth.parse(selectedMonthKey) }
 
         val monthKey = selectedMonth.toString()
         var savedBudget by remember(monthKey) { mutableStateOf<Double?>(null) }
@@ -155,14 +169,22 @@ fun QuickSpendApp() {
                 )
             )
         }
+        val accountSummaries = remember(accountFilters, cycleRows, cards) {
+            accountFilters.associateWith { filter ->
+                AccountLedger.summary(filter, cycleRows, cards)
+            }
+        }
 
         var backupMessage by remember { mutableStateOf<String?>(null) }
         var backupFailed by remember { mutableStateOf(false) }
+        var backupBusy by remember { mutableStateOf(false) }
+        var pendingRestoreUri by remember { mutableStateOf<Uri?>(null) }
         val exportBackup = rememberLauncherForActivityResult(
             ActivityResultContracts.CreateDocument("application/json")
         ) { uri ->
             if (uri == null) return@rememberLauncherForActivityResult
             scope.launch {
+                backupBusy = true
                 try {
                     val json = BackupManager.export(dao)
                     context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use {
@@ -173,30 +195,20 @@ fun QuickSpendApp() {
                 } catch (e: Exception) {
                     backupMessage = "Backup export failed"
                     backupFailed = true
+                } finally {
+                    backupBusy = false
                 }
             }
         }
         val importBackup = rememberLauncherForActivityResult(
             ActivityResultContracts.OpenDocument()
         ) { uri ->
-            if (uri == null) return@rememberLauncherForActivityResult
-            scope.launch {
-                try {
-                    val json = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use {
-                        it.readText()
-                    } ?: error("Could not read the selected file")
-                    BackupManager.restore(dao, json)
-                    backupMessage = "Backup restored"
-                    backupFailed = false
-                } catch (e: Exception) {
-                    backupMessage = "Restore failed: invalid backup"
-                    backupFailed = true
-                }
-            }
+            if (uri != null) pendingRestoreUri = uri
         }
 
         var smsStatus by remember { mutableStateOf<String?>(null) }
         var smsStatusFailed by remember { mutableStateOf(false) }
+        var smsImporting by remember { mutableStateOf(false) }
         val importMonth = remember(selectedMonth) {
             Calendar.getInstance().apply {
                 set(selectedMonth.year, selectedMonth.monthValue - 1, 1, 0, 0, 0)
@@ -210,6 +222,7 @@ fun QuickSpendApp() {
                 val month = importMonth
                 val label = Format.monthLabel(selectedMonth)
                 scope.launch {
+                    smsImporting = true
                     try {
                         val count = SmsHistoryImporter.importCycle(context, dao, month)
                         smsStatus = "Imported $count new SMS transactions for $label"
@@ -217,6 +230,8 @@ fun QuickSpendApp() {
                     } catch (e: Exception) {
                         smsStatus = "SMS import failed"
                         smsStatusFailed = true
+                    } finally {
+                        smsImporting = false
                     }
                 }
             } else {
@@ -231,19 +246,14 @@ fun QuickSpendApp() {
                 TopAppBar(
                     title = {
                         Text(
-                            "QuickSpend",
-                            fontWeight = FontWeight.ExtraBold,
+                            if (page == Page.HOME) "QuickSpend" else page.label,
+                            fontWeight = FontWeight.Bold,
                             fontSize = 20.sp
                         )
                     },
-                    actions = {
-                        Text(
-                            "₹ INR",
-                            modifier = Modifier.padding(end = 16.dp),
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-                    }
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background
+                    )
                 )
             },
             bottomBar = {
@@ -251,7 +261,7 @@ fun QuickSpendApp() {
                     Page.entries.forEach { destination ->
                         NavigationBarItem(
                             selected = page == destination,
-                            onClick = { page = destination },
+                            onClick = { pageName = destination.name },
                             icon = {
                                 Icon(
                                     imageVector = if (page == destination) {
@@ -268,102 +278,126 @@ fun QuickSpendApp() {
                 }
             },
             floatingActionButton = {
-                if (page != Page.ACCOUNTS) {
-                    FloatingActionButton(
+                if (page == Page.HOME || page == Page.ACTIVITY) {
+                    ExtendedFloatingActionButton(
                         onClick = { showAddDialog = true },
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                    ) {
-                        Icon(Icons.Filled.Add, contentDescription = "Add expense")
-                    }
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                        text = { Text("Add expense") }
+                    )
                 }
             }
         ) { innerPadding ->
-            Column(
-                Modifier
+            Box(
+                modifier = Modifier
                     .padding(innerPadding)
-                    .fillMaxSize()
+                    .fillMaxSize(),
+                contentAlignment = Alignment.TopCenter
             ) {
-                when (page) {
-                    Page.HOME -> HomeScreen(
-                        expenses = cycleRows,
-                        summary = summary,
-                        budget = budgetAmount,
-                        accountOptions = accountOptions,
-                        cardOptions = cards,
-                        onSelectMonth = { selectedMonth = it },
-                        onEditBudget = { showBudgetDialog = true },
-                        onViewAll = { page = Page.ACTIVITY },
-                        onUpdate = { expense -> scope.launch { dao.update(expense) } },
-                        onDelete = { expense -> scope.launch { dao.delete(expense) } }
-                    )
-                    Page.ACTIVITY -> ActivityScreen(
-                        rows = cycleRows,
-                        filters = accountFilters,
-                        cards = cards,
-                        selectedMonth = selectedMonth,
-                        accountOptions = accountOptions,
-                        onSelectMonth = { selectedMonth = it },
-                        onUpdate = { expense -> scope.launch { dao.update(expense) } },
-                        onDelete = { expense -> scope.launch { dao.delete(expense) } }
-                    )
-                    Page.INSIGHTS -> InsightsScreen(
-                        summary = summary,
-                        monthExpenses = cycleExpenses,
-                        onSelectMonth = { selectedMonth = it }
-                    )
-                    Page.ACCOUNTS -> AccountsScreen(
-                        accounts = accounts,
-                        monthLabel = Format.monthLabel(selectedMonth),
-                        smsStatus = smsStatus,
-                        smsStatusFailed = smsStatusFailed,
-                        onAddAccount = { name, type ->
-                            scope.launch { dao.saveAccount(Account(name, type)) }
-                        },
-                        onImportSms = {
-                            importSmsHistory.launch(Manifest.permission.READ_SMS)
-                        },
-                        onExportBackup = { exportBackup.launch("QuickSpend-backup.json") },
-                        onRestoreBackup = {
-                            importBackup.launch(arrayOf("application/json", "text/*"))
-                        },
-                        backupMessage = backupMessage,
-                        backupFailed = backupFailed,
-                        duplicateCandidates = duplicateCandidates,
-                        hiddenDuplicates = hiddenDuplicates,
-                        duplicateEvents = duplicateEvents,
-                        onMarkDuplicate = { candidate ->
-                            scope.launch {
-                                dao.markDuplicate(candidate.duplicate.id, candidate.original.id)
-                                dao.addDuplicateEvent(
-                                    DuplicateEvent(
-                                        existingExpenseId = candidate.original.id,
-                                        incomingFingerprint = candidate.duplicate.fingerprint
-                                            ?: "manual-hide-${candidate.duplicate.id}",
-                                        existingFingerprint = candidate.original.fingerprint,
-                                        reason = candidate.reason,
-                                        smsBody = candidate.duplicate.originalSms,
-                                        action = "HIDDEN_BY_USER"
+                Column(
+                    Modifier
+                        .widthIn(max = 640.dp)
+                        .fillMaxWidth()
+                        .fillMaxHeight()
+                ) {
+                    when (page) {
+                        Page.HOME -> HomeScreen(
+                            expenses = cycleRows,
+                            summary = summary,
+                            budget = budgetAmount,
+                            accountOptions = accountOptions,
+                            cardOptions = cards,
+                            onSelectMonth = { selectedMonthKey = it.toString() },
+                            onEditBudget = { showBudgetDialog = true },
+                            onViewAll = { pageName = Page.ACTIVITY.name },
+                            onUpdate = { expense -> scope.launch { dao.update(expense) } },
+                            onDelete = { expense -> scope.launch { dao.delete(expense) } }
+                        )
+                        Page.ACTIVITY -> ActivityScreen(
+                            rows = cycleRows,
+                            filters = accountFilters,
+                            cards = cards,
+                            selectedMonth = selectedMonth,
+                            accountOptions = accountOptions,
+                            selectedFilter = activityFilter,
+                            onSelectFilter = { activityFilter = it },
+                            onSelectMonth = { selectedMonthKey = it.toString() },
+                            onUpdate = { expense -> scope.launch { dao.update(expense) } },
+                            onDelete = { expense -> scope.launch { dao.delete(expense) } }
+                        )
+                        Page.INSIGHTS -> InsightsScreen(
+                            summary = summary,
+                            monthExpenses = cycleExpenses,
+                            onSelectMonth = { selectedMonthKey = it.toString() }
+                        )
+                        Page.ACCOUNTS -> AccountsScreen(
+                            accounts = accounts,
+                            selectedMonth = selectedMonth,
+                            onSelectMonth = { selectedMonthKey = it.toString() },
+                            cards = cards,
+                            accountFilters = accountFilters,
+                            accountSummaries = accountSummaries,
+                            smsStatus = smsStatus,
+                            smsStatusFailed = smsStatusFailed,
+                            smsImporting = smsImporting,
+                            backupBusy = backupBusy,
+                            onReviewSms = {
+                                activityFilter = null
+                                pageName = Page.ACTIVITY.name
+                            },
+                            onOpenAccount = { filter ->
+                                activityFilter = filter
+                                pageName = Page.ACTIVITY.name
+                            },
+                            onAddAccount = { name, type ->
+                                scope.launch { dao.saveAccount(Account(name, type)) }
+                            },
+                            onImportSms = {
+                                importSmsHistory.launch(Manifest.permission.READ_SMS)
+                            },
+                            onExportBackup = { exportBackup.launch("QuickSpend-backup.json") },
+                            onRestoreBackup = {
+                                importBackup.launch(arrayOf("application/json", "text/*"))
+                            },
+                            backupMessage = backupMessage,
+                            backupFailed = backupFailed,
+                            duplicateCandidates = duplicateCandidates,
+                            hiddenDuplicates = hiddenDuplicates,
+                            duplicateEvents = duplicateEvents,
+                            onMarkDuplicate = { candidate ->
+                                scope.launch {
+                                    dao.markDuplicate(candidate.duplicate.id, candidate.original.id)
+                                    dao.addDuplicateEvent(
+                                        DuplicateEvent(
+                                            existingExpenseId = candidate.original.id,
+                                            incomingFingerprint = candidate.duplicate.fingerprint
+                                                ?: "manual-hide-${candidate.duplicate.id}",
+                                            existingFingerprint = candidate.original.fingerprint,
+                                            reason = candidate.reason,
+                                            smsBody = candidate.duplicate.originalSms,
+                                            action = "HIDDEN_BY_USER"
+                                        )
                                     )
-                                )
-                            }
-                        },
-                        onRestoreDuplicate = { hidden ->
-                            scope.launch {
-                                dao.restoreDuplicate(hidden.id)
-                                dao.addDuplicateEvent(
-                                    DuplicateEvent(
-                                        existingExpenseId = hidden.duplicateOfId,
-                                        incomingFingerprint = hidden.fingerprint
-                                            ?: "manual-restore-${hidden.id}",
-                                        reason = "restored by user",
-                                        smsBody = hidden.originalSms,
-                                        action = "RESTORED_BY_USER"
+                                }
+                            },
+                            onRestoreDuplicate = { hidden ->
+                                scope.launch {
+                                    dao.restoreDuplicate(hidden.id)
+                                    dao.addDuplicateEvent(
+                                        DuplicateEvent(
+                                            existingExpenseId = hidden.duplicateOfId,
+                                            incomingFingerprint = hidden.fingerprint
+                                                ?: "manual-restore-${hidden.id}",
+                                            reason = "restored by user",
+                                            smsBody = hidden.originalSms,
+                                            action = "RESTORED_BY_USER"
+                                        )
                                     )
-                                )
+                                }
                             }
-                        }
-                    )
+                        )
+                    }
                 }
             }
         }
@@ -392,6 +426,43 @@ fun QuickSpendApp() {
                         )
                     }
                     showAddDialog = false
+                }
+            )
+        }
+        pendingRestoreUri?.let { uri ->
+            AlertDialog(
+                onDismissRequest = { pendingRestoreUri = null },
+                title = { Text("Restore backup?") },
+                text = {
+                    Text("Restoring replaces all current transactions, accounts, budgets and duplicate records with the selected backup.")
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            pendingRestoreUri = null
+                            scope.launch {
+                                backupBusy = true
+                                try {
+                                    val json = context.contentResolver
+                                        .openInputStream(uri)
+                                        ?.bufferedReader()
+                                        ?.use { it.readText() }
+                                        ?: error("Could not read the selected file")
+                                    BackupManager.restore(dao, json)
+                                    backupMessage = "Backup restored"
+                                    backupFailed = false
+                                } catch (e: Exception) {
+                                    backupMessage = "Restore failed: invalid backup"
+                                    backupFailed = true
+                                } finally {
+                                    backupBusy = false
+                                }
+                            }
+                        }
+                    ) { Text("Restore") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingRestoreUri = null }) { Text("Cancel") }
                 }
             )
         }
