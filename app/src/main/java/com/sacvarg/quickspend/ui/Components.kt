@@ -29,8 +29,8 @@ import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Savings
+import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -57,17 +57,26 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sacvarg.quickspend.AccountLabels
 import com.sacvarg.quickspend.CATEGORIES
+import com.sacvarg.quickspend.CardIdentity
 import com.sacvarg.quickspend.Expense
-import com.sacvarg.quickspend.KIND_CARD_PAYMENT
+import com.sacvarg.quickspend.KIND_CARD_REPAYMENT
+import com.sacvarg.quickspend.KIND_EXPENSE
+import com.sacvarg.quickspend.KIND_FAILED
 import com.sacvarg.quickspend.KIND_INCOME
+import com.sacvarg.quickspend.KIND_REFUND
+import com.sacvarg.quickspend.KIND_REVERSAL
 import com.sacvarg.quickspend.KIND_SALARY
+import com.sacvarg.quickspend.KIND_TRANSFER
 import com.sacvarg.quickspend.SOURCE_SMS
+import com.sacvarg.quickspend.kindLabel
+import com.sacvarg.quickspend.normalizeKind
 import java.time.YearMonth
 
 /**
- * Scrollable list of transactions with built-in edit and delete dialogs.
- * Rows open the edit dialog on tap; the trailing icon asks for delete confirmation.
+ * Scrollable list of transactions with built-in edit/delete dialogs and an
+ * optional header (used by the account-filtered transaction view).
  */
 @Composable
 fun TransactionList(
@@ -76,25 +85,34 @@ fun TransactionList(
     modifier: Modifier = Modifier,
     emptyTitle: String = "No expenses yet",
     emptySubtitle: String = "Add an expense to get started",
+    cardOptions: List<CardIdentity> = emptyList(),
+    header: (@Composable () -> Unit)? = null,
     onUpdate: (Expense) -> Unit,
     onDelete: (Expense) -> Unit
 ) {
     var editing by remember { mutableStateOf<Expense?>(null) }
     var deleting by remember { mutableStateOf<Expense?>(null) }
 
-    if (expenses.isEmpty()) {
+    if (expenses.isEmpty() && header == null) {
         EmptyState(emptyTitle, emptySubtitle)
     } else {
         LazyColumn(
             modifier = modifier,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            items(expenses, key = { it.id }) { expense ->
-                TransactionRow(
-                    expense = expense,
-                    onClick = { editing = expense },
-                    onDeleteRequest = { deleting = expense }
-                )
+            if (header != null) {
+                item(key = "header") { header() }
+            }
+            if (expenses.isEmpty()) {
+                item(key = "empty") { EmptyState(emptyTitle, emptySubtitle) }
+            } else {
+                items(expenses, key = { it.id }) { expense ->
+                    TransactionRow(
+                        expense = expense,
+                        onClick = { editing = expense },
+                        onDeleteRequest = { deleting = expense }
+                    )
+                }
             }
         }
     }
@@ -103,6 +121,7 @@ fun TransactionList(
         EditExpenseDialog(
             expense = expense,
             accountOptions = accountOptions,
+            cardOptions = cardOptions,
             onDismiss = { editing = null },
             onSave = { updated ->
                 onUpdate(updated)
@@ -129,6 +148,33 @@ private fun TransactionRow(
     onClick: () -> Unit,
     onDeleteRequest: () -> Unit
 ) {
+    var expanded by remember(expense.id) { mutableStateOf(false) }
+    val kind = normalizeKind(expense.kind)
+    val isCredit = kind == KIND_INCOME || kind == KIND_SALARY ||
+        kind == KIND_REFUND || kind == KIND_REVERSAL
+    val sign = when (kind) {
+        KIND_EXPENSE -> "−"
+        KIND_INCOME, KIND_SALARY, KIND_REFUND, KIND_REVERSAL -> "+"
+        KIND_CARD_REPAYMENT -> "↔ "
+        KIND_TRANSFER -> "⇄ "
+        KIND_FAILED -> "✕ "
+        else -> ""
+    }
+    val amountColor = when {
+        kind == KIND_FAILED -> MaterialTheme.colorScheme.error
+        isCredit -> MaterialTheme.colorScheme.secondary
+        kind == KIND_CARD_REPAYMENT || kind == KIND_TRANSFER ->
+            MaterialTheme.colorScheme.onSurfaceVariant
+        else -> MaterialTheme.colorScheme.primary
+    }
+    val accountLabel = AccountLabels.display(expense)
+    val typeLabel = kindLabel(kind)
+    val meta = buildList {
+        add(expense.category)
+        add(accountLabel)
+        expense.paymentMethod?.takeIf { it.isNotBlank() }?.let { add(it) }
+    }.joinToString(" · ")
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -138,82 +184,120 @@ private fun TransactionRow(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(
-                color = categoryTint(expense.category).copy(alpha = 0.15f),
-                shape = CircleShape
+        Column {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = categoryIcon(expense.category),
-                    contentDescription = expense.category,
-                    tint = categoryTint(expense.category),
-                    modifier = Modifier
-                        .padding(9.dp)
-                        .size(20.dp)
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    expense.merchant,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    "${expense.category} · ${expense.account} · ${Format.dayMonth(expense.date)}",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                val isCredit = expense.kind == KIND_SALARY || expense.kind == KIND_INCOME
-                val isCardPayment = expense.kind == KIND_CARD_PAYMENT
-                Text(
-                    (if (isCredit) "+" else if (isCardPayment) "↔ " else "−") + Format.inr(expense.amount),
-                    fontWeight = FontWeight.Bold,
-                    color = if (isCredit) {
-                        MaterialTheme.colorScheme.secondary
-                    } else {
-                        MaterialTheme.colorScheme.primary
+                Surface(
+                    color = categoryTint(expense.category).copy(alpha = 0.15f),
+                    shape = CircleShape
+                ) {
+                    Icon(
+                        imageVector = categoryIcon(expense.category),
+                        contentDescription = expense.category,
+                        tint = categoryTint(expense.category),
+                        modifier = Modifier
+                            .padding(9.dp)
+                            .size(20.dp)
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        expense.merchant,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        meta,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        buildString {
+                            append(Format.dateTime(expense.date))
+                            append(" · ")
+                            append(typeLabel)
+                            expense.reference?.let { append(" · Ref ").append(it) }
+                        },
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        sign + Format.inr(expense.amount),
+                        fontWeight = FontWeight.Bold,
+                        color = amountColor
+                    )
+                    if (expense.source == SOURCE_SMS) {
+                        Text(
+                            "SMS",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
                     }
-                )
-                if (expense.source == SOURCE_SMS) {
-                    Text(
-                        "SMS",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
+                    if (expense.manuallyEdited) {
+                        Text(
+                            "Edited",
+                            fontSize = 10.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (kind == KIND_CARD_REPAYMENT && expense.targetAccount == null &&
+                        !AccountLabels.isCreditCard(expense.account, expense.accountType)
+                    ) {
+                        Text(
+                            "Unmatched repayment",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                 }
-                if (expense.kind == KIND_SALARY) {
-                    Text(
-                        "Salary",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                }
-                if (isCardPayment) {
-                    Text(
-                        "Card payment",
-                        fontSize = 10.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                IconButton(onClick = onDeleteRequest) {
+                    Icon(
+                        Icons.Outlined.Delete,
+                        contentDescription = "Delete expense",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
-            IconButton(onClick = onDeleteRequest) {
-                Icon(
-                    Icons.Outlined.Delete,
-                    contentDescription = "Delete expense",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
+            if (!expense.originalSms.isNullOrBlank()) {
+                Text(
+                    if (expanded) "Hide original SMS" else "View original SMS",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { expanded = !expanded }
+                        .padding(start = 14.dp, end = 14.dp, bottom = 10.dp)
                 )
+                if (expanded) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
+                    ) {
+                        Text(
+                            expense.originalSms.orEmpty(),
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                }
             }
         }
     }
@@ -319,13 +403,14 @@ fun CategoryChips(
     }
 }
 
-/** Read-only dropdown for picking the paying account. */
+/** Read-only dropdown for picking an account or target card. */
 @Composable
 fun AccountDropdown(
     options: List<String>,
     selected: String,
     onSelect: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    label: String = "Paid from"
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier) {
@@ -333,7 +418,7 @@ fun AccountDropdown(
             value = selected,
             onValueChange = {},
             readOnly = true,
-            label = { Text("Paid from") },
+            label = { Text(label) },
             singleLine = true,
             trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
             modifier = Modifier.fillMaxWidth()

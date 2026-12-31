@@ -82,8 +82,22 @@ fun QuickSpendApp() {
         val scope = rememberCoroutineScope()
         val allExpenses by dao.all().collectAsStateWithLifecycle(emptyList())
         val accounts by dao.accounts().collectAsStateWithLifecycle(emptyList())
-        val accountOptions = remember(accounts) {
-            (accounts.map { it.name } + listOf("Savings Account", "Credit Card")).distinct()
+        val hiddenDuplicates by dao.hiddenDuplicates().collectAsStateWithLifecycle(emptyList())
+        val duplicateEvents by dao.duplicateEvents().collectAsStateWithLifecycle(emptyList())
+
+        val accountOptions = remember(accounts, allExpenses) {
+            (accounts.map { it.name } +
+                listOf("Savings Account", "Current Account", "Credit Card", "Unknown Account") +
+                allExpenses.map { it.account }).distinct()
+        }
+        val cards = remember(allExpenses, accounts) {
+            AccountLedger.cardIdentities(allExpenses, accounts)
+        }
+        val accountFilters = remember(allExpenses, cards) {
+            AccountLedger.filtersFor(allExpenses, cards)
+        }
+        val duplicateCandidates = remember(allExpenses) {
+            DuplicateDetector.findExistingDuplicates(allExpenses)
         }
 
         var page by remember { mutableStateOf(Page.HOME) }
@@ -92,13 +106,13 @@ fun QuickSpendApp() {
         var selectedMonth by remember { mutableStateOf(YearMonth.now()) }
 
         val monthKey = selectedMonth.toString()
-        var savedBudget by remember { mutableStateOf<Double?>(null) }
+        var savedBudget by remember(monthKey) { mutableStateOf<Double?>(null) }
         LaunchedEffect(monthKey) { savedBudget = dao.budget(monthKey)?.amount }
         val budgetAmount = savedBudget ?: DEFAULT_BUDGET
 
         val cycleRows = remember(allExpenses, monthKey) {
             allExpenses.filter { expense ->
-                val cycle = expense.cycleMonth ?: if (expense.kind == KIND_SALARY) {
+                val cycle = expense.cycleMonth ?: if (normalizeKind(expense.kind) == KIND_SALARY) {
                     SalaryCycle.salaryCycleFor(expense.date)
                 } else {
                     SalaryCycle.expenseCycleFor(expense.date)
@@ -106,16 +120,36 @@ fun QuickSpendApp() {
                 cycle == monthKey
             }
         }
-        val cycleExpenses = remember(cycleRows) { cycleRows.filter { it.kind == KIND_EXPENSE } }
-        val summary = remember(cycleRows, cycleExpenses, selectedMonth) {
+        val cycleExpenses = remember(cycleRows) {
+            cycleRows.filter { normalizeKind(it.kind) == KIND_EXPENSE }
+        }
+        val cycleRefunds = remember(cycleRows) {
+            cycleRows.filter {
+                val kind = normalizeKind(it.kind)
+                kind == KIND_REFUND || kind == KIND_REVERSAL
+            }
+        }
+        val summary = remember(cycleRows, cycleExpenses, cycleRefunds, selectedMonth, cards) {
             val previousMonth = selectedMonth.minusMonths(1)
+            val expenses = cycleExpenses
             CycleSummary(
                 month = selectedMonth,
-                spent = cycleExpenses.sumOf { it.amount },
-                salaryIncome = cycleRows.filter { it.kind == KIND_SALARY }.sumOf { it.amount },
-                otherIncome = cycleRows.filter { it.kind == KIND_INCOME }.sumOf { it.amount },
-                bankSpend = cycleExpenses.filter { !it.account.contains("credit", true) }.sumOf { it.amount },
-                cardSpend = cycleExpenses.filter { it.account.contains("credit", true) }.sumOf { it.amount },
+                spent = expenses.sumOf { it.amount },
+                refunds = cycleRefunds.sumOf { it.amount },
+                salaryIncome = cycleRows
+                    .filter { normalizeKind(it.kind) == KIND_SALARY }
+                    .sumOf { it.amount },
+                otherIncome = cycleRows
+                    .filter { normalizeKind(it.kind) == KIND_INCOME }
+                    .sumOf { it.amount },
+                bankSpend = expenses
+                    .filter { !AccountLabels.isCreditCard(it) }
+                    .sumOf { it.amount },
+                cardSpend = expenses
+                    .filter { AccountLabels.isCreditCard(it) }
+                    .sumOf { it.amount },
+                repayments = AccountLedger.repaymentEvents(cycleRows, cards)
+                    .sumOf { it.amount },
                 expectedSalaryDate = Format.date(
                     SalaryCycle.lastWorkingDay(previousMonth.year, previousMonth.monthValue - 1)
                 )
@@ -178,7 +212,7 @@ fun QuickSpendApp() {
                 scope.launch {
                     try {
                         val count = SmsHistoryImporter.importCycle(context, dao, month)
-                        smsStatus = "Imported $count SMS transactions for $label"
+                        smsStatus = "Imported $count new SMS transactions for $label"
                         smsStatusFailed = false
                     } catch (e: Exception) {
                         smsStatus = "SMS import failed"
@@ -256,6 +290,7 @@ fun QuickSpendApp() {
                         summary = summary,
                         budget = budgetAmount,
                         accountOptions = accountOptions,
+                        cardOptions = cards,
                         onSelectMonth = { selectedMonth = it },
                         onEditBudget = { showBudgetDialog = true },
                         onViewAll = { page = Page.ACTIVITY },
@@ -263,8 +298,12 @@ fun QuickSpendApp() {
                         onDelete = { expense -> scope.launch { dao.delete(expense) } }
                     )
                     Page.ACTIVITY -> ActivityScreen(
-                        expenses = allExpenses,
+                        rows = cycleRows,
+                        filters = accountFilters,
+                        cards = cards,
+                        selectedMonth = selectedMonth,
                         accountOptions = accountOptions,
+                        onSelectMonth = { selectedMonth = it },
                         onUpdate = { expense -> scope.launch { dao.update(expense) } },
                         onDelete = { expense -> scope.launch { dao.delete(expense) } }
                     )
@@ -289,7 +328,39 @@ fun QuickSpendApp() {
                             importBackup.launch(arrayOf("application/json", "text/*"))
                         },
                         backupMessage = backupMessage,
-                        backupFailed = backupFailed
+                        backupFailed = backupFailed,
+                        duplicateCandidates = duplicateCandidates,
+                        hiddenDuplicates = hiddenDuplicates,
+                        duplicateEvents = duplicateEvents,
+                        onMarkDuplicate = { candidate ->
+                            scope.launch {
+                                dao.markDuplicate(candidate.duplicate.id, candidate.original.id)
+                                dao.addDuplicateEvent(
+                                    DuplicateEvent(
+                                        existingExpenseId = candidate.original.id,
+                                        incomingFingerprint = candidate.duplicate.fingerprint
+                                            ?: "manual-hide-${candidate.duplicate.id}",
+                                        existingFingerprint = candidate.original.fingerprint,
+                                        reason = candidate.reason,
+                                        smsBody = candidate.duplicate.originalSms,
+                                        action = "HIDDEN_BY_USER"
+                                    )
+                                )
+                            }
+                        },
+                        onRestoreDuplicate = { hidden ->
+                            scope.launch {
+                                dao.restoreDuplicate(hidden.id)
+                                dao.addDuplicateEvent(
+                                    existingExpenseId = hidden.duplicateOfId,
+                                    incomingFingerprint = hidden.fingerprint
+                                        ?: "manual-restore-${hidden.id}",
+                                    reason = "restored by user",
+                                    smsBody = hidden.originalSms,
+                                    action = "RESTORED_BY_USER"
+                                )
+                            }
+                        }
                     )
                 }
             }
@@ -301,12 +372,20 @@ fun QuickSpendApp() {
                 onDismiss = { showAddDialog = false },
                 onSave = { amount, merchant, category, account ->
                     scope.launch {
+                        val accountType = when {
+                            AccountLabels.isCreditCard(account, null) -> ACCOUNT_CREDIT_CARD
+                            account.contains("current", true) -> ACCOUNT_CURRENT
+                            account.contains("savings", true) ||
+                                account.contains("bank", true) -> ACCOUNT_SAVINGS
+                            else -> ACCOUNT_UNKNOWN
+                        }
                         dao.add(
                             Expense(
                                 amount = amount,
                                 merchant = merchant,
                                 category = category,
-                                account = account
+                                account = account,
+                                accountType = accountType
                             )
                         )
                     }

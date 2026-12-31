@@ -142,6 +142,20 @@ private fun SummaryCard(summary: CycleSummary) {
                 label = "Credit-card purchases",
                 value = Format.inr(summary.cardSpend)
             )
+            SummaryLine(
+                label = "Refunds / reversals",
+                value = Format.inr(summary.refunds)
+            )
+            SummaryLine(
+                label = "Net spending",
+                value = Format.inr(summary.netSpent),
+                tone = MaterialTheme.colorScheme.primary
+            )
+            SummaryLine(
+                label = "Card repayments (excluded)",
+                value = Format.inr(summary.repayments),
+                tone = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

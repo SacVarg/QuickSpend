@@ -15,6 +15,8 @@ object Format {
         DateTimeFormatter.ofPattern("dd MMM", Locale.getDefault())
     private val fullDate: DateTimeFormatter =
         DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.getDefault())
+    private val dateTimeFormatter: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm", Locale.getDefault())
     private val monthYear: DateTimeFormatter =
         DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())
 
@@ -25,6 +27,9 @@ object Format {
 
     fun date(epochMillis: Long): String =
         Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).format(fullDate)
+
+    fun dateTime(epochMillis: Long): String =
+        Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).format(dateTimeFormatter)
 
     fun monthLabel(month: YearMonth): String = month.format(monthYear)
 }

@@ -48,6 +48,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.sacvarg.quickspend.Account
+import com.sacvarg.quickspend.DuplicateCandidate
+import com.sacvarg.quickspend.DuplicateEvent
+import com.sacvarg.quickspend.Expense
 
 private val ACCOUNT_TYPES = listOf("Savings", "Credit Card", "Other")
 
@@ -63,7 +66,12 @@ fun AccountsScreen(
     onExportBackup: () -> Unit,
     onRestoreBackup: () -> Unit,
     backupMessage: String?,
-    backupFailed: Boolean
+    backupFailed: Boolean,
+    duplicateCandidates: List<DuplicateCandidate>,
+    hiddenDuplicates: List<Expense>,
+    duplicateEvents: List<DuplicateEvent>,
+    onMarkDuplicate: (DuplicateCandidate) -> Unit,
+    onRestoreDuplicate: (Expense) -> Unit
 ) {
     val context = LocalContext.current
     var smsGranted by remember { mutableStateOf(hasSmsPermission(context)) }
@@ -220,6 +228,125 @@ fun AccountsScreen(
                 modifier = Modifier.padding(top = 8.dp)
             )
         }
+        HorizontalDivider(Modifier.padding(vertical = 24.dp))
+
+        Text("Duplicate check", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "Suspected duplicates are never deleted automatically. Hiding a duplicate excludes it from totals while preserving both records; you can restore it at any time.",
+            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp)
+        )
+        if (duplicateCandidates.isEmpty()) {
+            Text(
+                "No suspected duplicates found among active transactions.",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        } else {
+            duplicateCandidates.forEach { candidate ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 10.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                ) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(
+                            "Keep original",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                        Text(
+                            "${candidate.original.merchant} · ${Format.inr(candidate.original.amount)} · ${Format.dateTime(candidate.original.date)}",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            "${candidate.original.account} · ${candidate.original.category}",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Suspected duplicate",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                        Text(
+                            "${candidate.duplicate.merchant} · ${Format.inr(candidate.duplicate.amount)} · ${Format.dateTime(candidate.duplicate.date)}",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            "${candidate.duplicate.account} · ${candidate.reason}",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedButton(
+                            onClick = { onMarkDuplicate(candidate) },
+                            modifier = Modifier.padding(top = 8.dp)
+                        ) { Text("Hide duplicate") }
+                    }
+                }
+            }
+        }
+        if (hiddenDuplicates.isNotEmpty()) {
+            Text(
+                "Hidden duplicates (recoverable)",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 14.dp)
+            )
+            hiddenDuplicates.forEach { hidden ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "${hidden.merchant} · ${Format.inr(hidden.amount)}",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            "${Format.dateTime(hidden.date)} · ${hidden.account}",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    OutlinedButton(onClick = { onRestoreDuplicate(hidden) }) { Text("Restore") }
+                }
+            }
+        }
+        if (duplicateEvents.isNotEmpty()) {
+            Text(
+                "Recent duplicate detections",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 14.dp)
+            )
+            duplicateEvents.take(5).forEach { event ->
+                Text(
+                    "${Format.dateTime(event.createdAt)} · ${event.action} · ${event.reason}" +
+                        (event.smsBody?.let { " · ${it.take(70)}" } ?: ""),
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+        }
+
         Spacer(Modifier.height(32.dp))
     }
 }

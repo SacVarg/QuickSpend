@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sacvarg.quickspend.CardIdentity
 import com.sacvarg.quickspend.Expense
 import java.time.YearMonth
 import java.util.Locale
@@ -36,6 +37,7 @@ fun HomeScreen(
     summary: CycleSummary,
     budget: Double,
     accountOptions: List<String>,
+    cardOptions: List<CardIdentity>,
     onSelectMonth: (YearMonth) -> Unit,
     onEditBudget: () -> Unit,
     onViewAll: () -> Unit,
@@ -63,6 +65,7 @@ fun HomeScreen(
         TransactionList(
             expenses = expenses.take(6),
             accountOptions = accountOptions,
+            cardOptions = cardOptions,
             modifier = Modifier.weight(1f),
             emptyTitle = "No transactions in ${Format.monthLabel(summary.month)}",
             emptySubtitle = "Add one or import SMS from Accounts",
@@ -78,7 +81,8 @@ private fun BudgetCard(
     budget: Double,
     onEditBudget: () -> Unit
 ) {
-    val remaining = (budget - summary.spent).coerceAtLeast(0.0)
+    val netSpent = summary.netSpent
+    val remaining = (budget - netSpent).coerceAtLeast(0.0)
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -97,7 +101,7 @@ private fun BudgetCard(
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                Format.inr(summary.spent),
+                Format.inr(netSpent),
                 color = Color.White,
                 fontSize = 34.sp,
                 fontWeight = FontWeight.ExtraBold
@@ -117,7 +121,7 @@ private fun BudgetCard(
                 )
             }
             MeterBar(
-                fraction = (summary.spent / budget.coerceAtLeast(1.0)).toFloat(),
+                fraction = (netSpent / budget.coerceAtLeast(1.0)).toFloat(),
                 color = Mint,
                 trackColor = Color.White.copy(alpha = 0.25f),
                 modifier = Modifier.padding(top = 10.dp)
@@ -169,6 +173,19 @@ private fun BudgetCard(
                 fontSize = 12.sp,
                 modifier = Modifier.padding(top = 12.dp)
             )
+            if (summary.refunds > 0.0 || summary.repayments > 0.0) {
+                Text(
+                    buildString {
+                        if (summary.refunds > 0.0) append("Refunds ${Format.inr(summary.refunds)}  ·  ")
+                        if (summary.repayments > 0.0) {
+                            append("Card repayments ${Format.inr(summary.repayments)} (excluded)")
+                        }
+                    }.trim().trimEnd('·').trim(),
+                    color = Color.White.copy(alpha = 0.7f),
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
             Text(
                 "Expected salary: ${summary.expectedSalaryDate} (last weekday)",
                 color = Color.White.copy(alpha = 0.6f),

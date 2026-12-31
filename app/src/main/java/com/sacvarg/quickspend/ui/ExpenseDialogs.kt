@@ -2,6 +2,8 @@ package com.sacvarg.quickspend.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -9,6 +11,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -23,8 +26,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sacvarg.quickspend.AccountLabels
 import com.sacvarg.quickspend.CATEGORIES
+import com.sacvarg.quickspend.CardIdentity
 import com.sacvarg.quickspend.Expense
+import com.sacvarg.quickspend.KIND_CARD_REPAYMENT
+import com.sacvarg.quickspend.KIND_EXPENSE
+import com.sacvarg.quickspend.TRANSACTION_TYPES
+import com.sacvarg.quickspend.kindLabel
+import com.sacvarg.quickspend.normalizeKind
 
 /** Dialog for entering a new expense with category chips and an account dropdown. */
 @Composable
@@ -81,6 +91,7 @@ fun AddExpenseDialog(
 fun EditExpenseDialog(
     expense: Expense,
     accountOptions: List<String>,
+    cardOptions: List<CardIdentity> = emptyList(),
     onDismiss: () -> Unit,
     onSave: (Expense) -> Unit
 ) {
@@ -88,7 +99,18 @@ fun EditExpenseDialog(
     var merchant by remember(expense.id) { mutableStateOf(expense.merchant) }
     var category by remember(expense.id) { mutableStateOf(expense.category) }
     var account by remember(expense.id) { mutableStateOf(expense.account) }
+    var type by remember(expense.id) { mutableStateOf(normalizeKind(expense.kind)) }
+    var targetAccount by remember(expense.id) { mutableStateOf(expense.targetAccount) }
+    var targetCardLast4 by remember(expense.id) { mutableStateOf(expense.targetCardLast4) }
     var error by remember(expense.id) { mutableStateOf("") }
+
+    val cardLabels = cardOptions.map { it.display }.distinct()
+    val targetDisplay = cardOptions.firstOrNull { option ->
+        option.account.equals(targetAccount, ignoreCase = true) &&
+            (targetCardLast4 == null || option.cardLast4 == targetCardLast4)
+    }?.display
+        ?: targetAccount?.let { AccountLabels.display(it, targetCardLast4) }
+        ?: "Unmatched"
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -110,12 +132,27 @@ fun EditExpenseDialog(
                 account = account,
                 onAccountChange = { account = it },
                 accountOptions = accountOptions,
-                error = error
+                error = error,
+                type = type,
+                onTypeChange = { type = it },
+                targetDisplay = targetDisplay,
+                targetLabels = cardLabels,
+                onTargetChange = { selected ->
+                    if (selected == "Unmatched") {
+                        targetAccount = null
+                        targetCardLast4 = null
+                    } else {
+                        val option = cardOptions.firstOrNull { it.display == selected }
+                        targetAccount = option?.account ?: selected
+                        targetCardLast4 = option?.cardLast4
+                    }
+                }
             )
         },
         confirmButton = {
             TextButton(onClick = {
                 val value = amount.toDoubleOrNull()
+                val isRepayment = type == KIND_CARD_REPAYMENT
                 when {
                     value == null || value <= 0.0 -> error = "Enter a valid amount greater than zero"
                     merchant.isBlank() -> error = "Enter a merchant or note"
@@ -124,7 +161,11 @@ fun EditExpenseDialog(
                             amount = value,
                             merchant = merchant.trim(),
                             category = category,
-                            account = account
+                            account = account,
+                            kind = type,
+                            targetAccount = if (isRepayment) targetAccount else null,
+                            targetCardLast4 = if (isRepayment) targetCardLast4 else null,
+                            manuallyEdited = true
                         )
                     )
                 }
@@ -134,6 +175,7 @@ fun EditExpenseDialog(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ExpenseFormFields(
     amount: String,
@@ -145,7 +187,12 @@ private fun ExpenseFormFields(
     account: String,
     onAccountChange: (String) -> Unit,
     accountOptions: List<String>,
-    error: String
+    error: String,
+    type: String = KIND_EXPENSE,
+    onTypeChange: ((String) -> Unit)? = null,
+    targetDisplay: String? = null,
+    targetLabels: List<String> = emptyList(),
+    onTargetChange: ((String) -> Unit)? = null
 ) {
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -179,6 +226,32 @@ private fun ExpenseFormFields(
             onSelect = onAccountChange,
             modifier = Modifier.fillMaxWidth()
         )
+        if (onTypeChange != null) {
+            Text(
+                "Transaction type",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TRANSACTION_TYPES.forEach { option ->
+                    FilterChip(
+                        selected = option == type,
+                        onClick = { onTypeChange(option) },
+                        label = { Text(kindLabel(option)) }
+                    )
+                }
+            }
+        }
+        if (type == KIND_CARD_REPAYMENT && onTargetChange != null) {
+            AccountDropdown(
+                options = listOf("Unmatched") + targetLabels,
+                selected = targetDisplay ?: "Unmatched",
+                onSelect = onTargetChange,
+                modifier = Modifier.fillMaxWidth(),
+                label = "Card repaid"
+            )
+        }
         if (error.isNotBlank()) {
             Text(
                 error,
